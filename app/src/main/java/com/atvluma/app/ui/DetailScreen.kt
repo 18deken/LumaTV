@@ -55,6 +55,7 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
     var loadingStreams by remember { mutableStateOf(false) }
     var addonFilter by remember { mutableStateOf("Todos") }
     var resolutionFilter by remember { mutableStateOf("Todas") }
+    var languageFilter by remember { mutableStateOf("Todos") }
     var addonMenu by remember { mutableStateOf(false) }
     var resolutionMenu by remember { mutableStateOf(false) }
 
@@ -73,6 +74,7 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
         loadingStreams = true
         addonFilter = "Todos"
         resolutionFilter = "Todas"
+        languageFilter = "Todos"
         try {
             val type = if (meta.type.equals("series", true)) "series" else meta.type
             repository.streamResults(type, episode.id).collect { batches = batches + it }
@@ -93,10 +95,11 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
     val addons = listOf("Todos") + streams.map { it.addonName }.distinct().sorted()
     val filtered = streams.filter {
         (addonFilter == "Todos" || addonFilter == it.addonName) &&
-            (resolutionFilter == "Todas" || streamResolution(it) == resolutionFilter)
+            (resolutionFilter == "Todas" || streamResolution(it) == resolutionFilter) &&
+            (languageFilter == "Todos" || streamLanguage(it) == languageFilter)
     }
 
-    Box(modifier.fillMaxSize().background(Color(0xFF090A0D))) {
+    Box(modifier.fillMaxSize().background(Color(0xFF0B0B0D))) {
         when {
             loading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = LumaGold)
             meta == null -> Column(Modifier.align(Alignment.Center).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -108,7 +111,7 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
                     Box(Modifier.fillMaxWidth().height(300.dp).background(Color(0xFF1B1D22))) {
                         val hero = meta.backdrop ?: meta.poster ?: item.background ?: item.poster
                         if (!hero.isNullOrBlank()) AsyncImage(hero, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(.15f), Color(0xFF090A0D)))))
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(.15f), Color(0xFF0B0B0D)))))
                         TextButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) { Text("‹ Volver", color = Color.White) }
                         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
                             if (!meta.poster.isNullOrBlank()) AsyncImage(meta.poster, meta.title, Modifier.width(100.dp).height(148.dp), contentScale = ContentScale.Crop)
@@ -154,7 +157,7 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
                 if (meta.type.equals("series", true)) {
                     items(episodes, key = { it.id }) { episode ->
                         Row(Modifier.fillMaxWidth().clickable { streamEpisode = episode }.lumaTvFocusable().padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(112.dp, 66.dp).background(Color(0xFF252932), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(112.dp, 66.dp).background(Color(0xFF141519), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
                                 if (!episode.thumbnail.isNullOrBlank()) AsyncImage(episode.thumbnail, episode.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                 else Text("▶", color = LumaGold)
                             }
@@ -176,10 +179,35 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
 
     if (streamEpisode != null && meta != null) {
         AlertDialog(
-            onDismissRequest = { streamEpisode = null }, containerColor = Color(0xFF17191E),
+            onDismissRequest = { streamEpisode = null }, containerColor = Color(0xFF1C1D22),
             title = { Column { Text("Seleccionar fuente", color = Color.White, fontWeight = FontWeight.Bold); Text(streamEpisode?.title ?: meta.title, color = Color.LightGray, fontSize = 12.sp) } },
             text = {
                 Column(Modifier.fillMaxWidth().heightIn(max = 470.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Todos", "4K", "1080p", "Latino", "Español").forEach { filter ->
+                            FilterChip(
+                                selected = when (filter) {
+                                    "Todos" -> resolutionFilter == "Todas" && languageFilter == "Todos"
+                                    "4K", "1080p" -> resolutionFilter == filter
+                                    else -> languageFilter == filter
+                                },
+                                onClick = {
+                                    when (filter) {
+                                        "Todos" -> { resolutionFilter = "Todas"; languageFilter = "Todos" }
+                                        "4K", "1080p" -> { resolutionFilter = filter; languageFilter = "Todos" }
+                                        else -> { languageFilter = filter; resolutionFilter = "Todas" }
+                                    }
+                                },
+                                label = { Text(filter, fontSize = 10.sp) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = Color(0xFFDFB464),
+                                    selectedLabelColor = Color(0xFF0B0B0D),
+                                    containerColor = Color(0xFF141519),
+                                    labelColor = Color(0xFFF5F5F7)
+                                )
+                            )
+                        }
+                    }
                     Row {
                         Box {
                             TextButton(onClick = { addonMenu = true }) { Text("Addon: $addonFilter ▾", color = LumaGold) }
@@ -245,10 +273,10 @@ private fun StreamRow(stream: StreamOption, onClick: () -> Unit) {
     val resolution = streamResolution(stream)
     val badges = buildList {
         if (resolution != null) add(resolution)
-        listOf("HDR10+", "HDR", "DV", "LATINO", "DUAL", "CASTELLANO", "HEVC", "H265", "ATMOS").forEach { if (text.contains(it)) add(it) }
+        listOf("DOLBY VISION", "HDR10+", "HDR", "DV", "LATINO", "ESPAÑOL", "CASTELLANO", "DUAL", "SUB", "HEVC", "H265", "X265", "X264", "ATMOS").forEach { if (text.contains(it)) add(it) }
         Regex("""\b\d+(?:[.,]\d+)?\s?(?:GB|GIB|MB|MIB)\b""").find(text)?.value?.let(::add)
     }.distinct()
-    Row(Modifier.fillMaxWidth().background(Color(0xFF252932), RoundedCornerShape(9.dp)).clickable(enabled = !stream.url.isNullOrBlank(), onClick = onClick).lumaTvFocusable().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().background(Color(0xFF141519), RoundedCornerShape(9.dp)).clickable(enabled = !stream.url.isNullOrBlank(), onClick = onClick).lumaTvFocusable().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(stream.displayName, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(stream.addonName, color = Color.Gray, fontSize = 10.sp)
@@ -258,6 +286,15 @@ private fun StreamRow(stream: StreamOption, onClick: () -> Unit) {
             if (stream.url.isNullOrBlank()) Text("Requiere un resolvedor adicional (infoHash).", color = Color(0xFFFFC07A), fontSize = 9.sp)
         }
         Text(if (stream.url.isNullOrBlank()) "—" else "▶", color = LumaGold)
+    }
+}
+
+private fun streamLanguage(stream: StreamOption): String {
+    val text = listOfNotNull(stream.name, stream.title, stream.description).joinToString(" ").uppercase(Locale.ROOT)
+    return when {
+        Regex("""\b(LATINO|LAT|ESP LAT)\b""").containsMatchIn(text) -> "Latino"
+        Regex("""\b(ESPAÑOL|CASTELLANO|SPANISH|ESP)\b""").containsMatchIn(text) -> "Español"
+        else -> "Otros"
     }
 }
 
