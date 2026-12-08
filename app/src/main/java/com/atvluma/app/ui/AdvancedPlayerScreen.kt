@@ -1,9 +1,12 @@
 package com.atvluma.app.ui
 
 import android.app.Activity
+import android.os.Build
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.util.TypedValue
+import android.util.Rational
+import android.app.PictureInPictureParams
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -110,6 +113,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
     var scrubbing by remember { mutableStateOf(false) }
     var scrubPosition by remember { mutableFloatStateOf(0f) }
     var isPip by remember { mutableStateOf(false) }
+    var externalSubtitleApplied by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val originalOrientation = remember(activity) { activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     val originalSystemUi = remember(activity) { activity?.window?.decorView?.systemUiVisibility ?: 0 }
@@ -182,7 +186,19 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
     }
 
     LaunchedEffect(selectedExternalSubtitle, subtitleOffsetSeconds) {
-        val selected = selectedExternalSubtitle ?: return@LaunchedEffect
+        val selected = selectedExternalSubtitle
+        if (selected == null) {
+            if (externalSubtitleApplied) {
+                val wasPlaying = exoPlayer.isPlaying
+                val resumeAt = exoPlayer.currentPosition
+                exoPlayer.setMediaItem(MediaItem.fromUri(request.streamUrl))
+                exoPlayer.prepare()
+                exoPlayer.seekTo(resumeAt)
+                exoPlayer.playWhenReady = wasPlaying
+                externalSubtitleApplied = false
+            }
+            return@LaunchedEffect
+        }
         val wasPlaying = exoPlayer.isPlaying
         val resumeAt = exoPlayer.currentPosition
         runCatching {
@@ -203,6 +219,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
             exoPlayer.prepare()
             exoPlayer.seekTo(resumeAt)
             exoPlayer.playWhenReady = wasPlaying
+            externalSubtitleApplied = true
         }.onFailure { subtitleError = it.message ?: "No se pudo cargar el subtítulo." }
     }
 
@@ -254,12 +271,11 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                         Text(request.mediaType.uppercase(Locale.ROOT), color = LumaGold, fontSize = 10.sp)
                     }
                     IconButton(onClick = {
-                        activity?.enterPictureInPictureMode(
-                            android.app.PictureInPictureParams.Builder()
-                                .setAspectRatio(android.util.Rational(16, 9))
-                                .setAutoEnterEnabled(true)
-                                .build()
-                        )
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            val params = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) params.setAutoEnterEnabled(true)
+                            activity?.enterPictureInPictureMode(params.build())
+                        }
                     }) { Icon(Icons.Default.PictureInPictureAlt, "Picture in picture", tint = Color.White) }
                     Box {
                         IconButton(onClick = { settingsMenu = true }) { Icon(Icons.Default.Settings, "Ajustes", tint = Color.White) }
@@ -393,18 +409,18 @@ private fun formatTime(ms: Long): String {
 
 private fun shiftSubtitleTimestamps(source: String, offsetMs: Int): String {
     if (offsetMs == 0) return source
-    val pattern = Regex("""(?<!\\d)(?:(\\d{2}):)?(\\d{2}):(\\d{2})[,.](\\d{3})(?!\\d)""")
+    val pattern = Regex("""(?<!\\d)(?:(\\d{2}):)?(\\d{2}):(\\d{2})([,.])(\\d{3})(?!\\d)""")
     return pattern.replace(source) { match ->
         val hours = match.groupValues[1].takeIf { it.isNotEmpty() }?.toLong() ?: 0L
         val minutes = match.groupValues[2].toLong()
         val seconds = match.groupValues[3].toLong()
-        val millis = match.groupValues[4].toLong()
+        val millis = match.groupValues[5].toLong()
         val total = (hours * 3_600_000L + minutes * 60_000L + seconds * 1_000L + millis + offsetMs).coerceAtLeast(0L)
         val h = total / 3_600_000L
         val m = (total % 3_600_000L) / 60_000L
         val s = (total % 60_000L) / 1_000L
         val ms = total % 1_000L
-        if (match.groupValues[1].isNotEmpty() || h > 0) "%02d:%02d:%02d.%03d".format(h, m, s, ms)
-        else "%02d:%02d.%03d".format(m, s, ms)
+        if (match.groupValues[1].isNotEmpty() || h > 0) "%02d:%02d:%02d%s%03d".format(h, m, s, match.groupValues[4], ms)
+        else "%02d:%02d%s%03d".format(m, s, match.groupValues[4], ms)
     }
 }
