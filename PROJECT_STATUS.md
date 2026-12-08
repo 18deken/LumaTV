@@ -9,29 +9,33 @@
 ## Milestone 1 — Stremio-compatible addon engine
 - [x] Parse and normalize HTTPS manifest URLs
 - [x] Fetch and validate addon manifests
-- [x] Parse declared resources, supported types, ID prefixes and catalogs
+- [x] Parse resources, supported types, ID prefixes, catalogs and catalog extra options
 - [x] Install and uninstall addons with local URL persistence
 - [x] Default Cinemeta addon registration
 - [x] HTTP clients for catalog, metadata, streams and subtitles resources
-- [x] Catalog extras encoded as protocol path arguments
-- [x] Addons management screen displays manifests, capabilities and catalogs
+- [x] Catalog extra arguments encoded as protocol path arguments
+- [x] Addons management screen displays manifests and declared capabilities
 - [x] OkHttp network client with bounded connection/read/call timeouts
 - [x] Android Internet permission declared
 
 ## Milestone 2 — Home, catalogs and unified search
-- [x] Home loads catalogs from all installed addons concurrently
-- [x] Horizontal carousels for movies, series and trending/popular content
-- [x] Catalog results deduplicated by content type and ID
-- [x] Unified search screen connected to phone, tablet and Android TV navigation
-- [x] Search queries every installed addon catalog declaring the `search` extra concurrently
-- [x] Search results deduplicated and sorted by type/title
-- [x] Search input debounce and loading/empty/error states
+- [x] Featured Home hero uses catalog metadata background/poster and title/year/rating
+- [x] Dynamic horizontal carousel for every catalog declared by installed addons
+- [x] Catalog posters, title, year and IMDb rating display
+- [x] Full catalog view opened through each carousel's View All action
+- [x] Catalog pagination through the protocol skip extra argument
+- [x] Genre filtering from catalog manifest extra options, with metadata genre fallback
+- [x] Infinite loading with duplicate-page protection
+- [x] Unified debounced search across all installed addon catalogs declaring search
+- [x] Search results grouped by media type and addon
+- [x] Loading, skeleton, empty, network error and retry states
+- [x] Home, Search and Addons navigation connected on phone, tablet and Android TV
 
 ## Known scope boundaries
-- Supports HTTP(S) addon protocol URLs over HTTPS only. IPFS/IPNS and legacy transports are not implemented.
-- Cinemeta is the default metadata/catalog addon; it does not provide playback streams or subtitles.
-- Addons without a catalog that declares the `search` extra are skipped by unified search, as required by the addon manifest contract.
-- Addon streams and subtitles are retrieved as protocol data; playback, external subtitle rendering, and track selection belong to the player milestone.
+- Supports remote addon HTTP(S) endpoints over HTTPS only. IPFS/IPNS and legacy transports are not implemented.
+- Addons without a catalog declaring the search extra cannot be searched through the unified search.
+- Genre filters are shown only when a catalog declares a genre extra; options come from the manifest or genres returned in metadata.
+- Addon streams and subtitles are retrieved as protocol data; playback and subtitle rendering belong to the player milestone.
 - Addon URLs are stored locally. No account sync or cloud addon backup exists yet.
 
 ## Next milestones
