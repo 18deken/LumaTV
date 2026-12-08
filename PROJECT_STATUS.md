@@ -14,20 +14,27 @@
 - [x] Default Cinemeta addon registration
 - [x] HTTP clients for catalog, metadata, streams and subtitles resources
 - [x] Catalog extras encoded as protocol path arguments
-- [x] Home screen loads movie/top and series/top from Cinemeta
 - [x] Addons management screen displays manifests, capabilities and catalogs
 - [x] OkHttp network client with bounded connection/read/call timeouts
 - [x] Android Internet permission declared
 
+## Milestone 2 — Home, catalogs and unified search
+- [x] Home loads catalogs from all installed addons concurrently
+- [x] Horizontal carousels for movies, series and trending/popular content
+- [x] Catalog results deduplicated by content type and ID
+- [x] Unified search screen connected to phone, tablet and Android TV navigation
+- [x] Search queries every installed addon catalog declaring the `search` extra concurrently
+- [x] Search results deduplicated and sorted by type/title
+- [x] Search input debounce and loading/empty/error states
+
 ## Known scope boundaries
 - Supports HTTP(S) addon protocol URLs over HTTPS only. IPFS/IPNS and legacy transports are not implemented.
 - Cinemeta is the default metadata/catalog addon; it does not provide playback streams or subtitles.
+- Addons without a catalog that declares the `search` extra are skipped by unified search, as required by the addon manifest contract.
 - Addon streams and subtitles are retrieved as protocol data; playback, external subtitle rendering, and track selection belong to the player milestone.
-- Search requests are supported through catalog extra arguments when an addon declares search support; a unified cross-addon search UI is a later feature.
 - Addon URLs are stored locally. No account sync or cloud addon backup exists yet.
 
 ## Next milestones
-- [ ] Unified catalog and search aggregation
 - [ ] Detail UI, seasons and episode navigation
 - [ ] Media3 playback integration
 - [ ] External audio/subtitle track handling
