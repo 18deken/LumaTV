@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.content.Context
+import java.util.concurrent.ConcurrentHashMap
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -61,15 +63,23 @@ data class StreamProviderResult(
 )
 
 class AddonDetailRepository(context: android.content.Context) {
+    private val appContext = context.applicationContext
+    private val cache = appContext.getSharedPreferences("luma_meta_cache", Context.MODE_PRIVATE)
     private val registry = AddonRegistry(context)
     private val http = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
-        .callTimeout(30, TimeUnit.SECONDS)
+        .callTimeout(6, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
 
     suspend fun loadDetail(type: String, id: String): AddonTitleDetail = withContext(Dispatchers.IO) {
+        val cacheKey = "meta|$type|$id"
+        memoryCache[cacheKey]?.takeIf { System.currentTimeMillis() - it.first < CACHE_TTL_MS }?.let { return@withContext it.second }
+        readCachedDetail(cacheKey)?.let { cached ->
+            memoryCache[cacheKey] = System.currentTimeMillis() to cached
+            return@withContext cached
+        }
         val addons = registry.installed().filter { it.supports("meta", type, id) }
         if (addons.isEmpty()) throw AddonProtocolException("Ningún addon instalado declara metadatos para este título.")
         val results = addons.mapNotNull { addon ->
@@ -77,11 +87,59 @@ class AddonDetailRepository(context: android.content.Context) {
                 .getOrNull()
                 ?.let { parseDetail(it, type, id) }
         }
-        results.maxByOrNull { detail ->
+        val best = results.maxByOrNull { detail ->
             (if (!detail.synopsis.isNullOrBlank()) 2 else 0) +
                 (if (!detail.backdrop.isNullOrBlank()) 1 else 0) +
                 detail.videos.size + detail.cast.size
         } ?: throw AddonProtocolException("Los addons no devolvieron metadatos válidos para este título.")
+        memoryCache[cacheKey] = System.currentTimeMillis() to best
+        writeCachedDetail(cacheKey, best)
+        best
+    }
+
+
+    private fun readCachedDetail(key: String): AddonTitleDetail? = runCatching {
+        val wrapper = cache.getString(key, null) ?: return null
+        if (System.currentTimeMillis() - JSONObject(wrapper).optLong("savedAt") > CACHE_TTL_MS) {
+            cache.edit().remove(key).apply()
+            return null
+        }
+        val value = JSONObject(wrapper).getJSONObject("payload")
+        val videosJson = value.optJSONArray("videos") ?: JSONArray()
+        val videos = (0 until videosJson.length()).mapNotNull { index ->
+            val episode = videosJson.optJSONObject(index) ?: return@mapNotNull null
+            DetailEpisode(episode.optString("id"), episode.optString("title"),
+                if (episode.has("season")) episode.optInt("season") else null,
+                if (episode.has("episode")) episode.optInt("episode") else null,
+                episode.optString("released").takeIf(String::isNotBlank),
+                episode.optString("overview").takeIf(String::isNotBlank),
+                episode.optString("thumbnail").takeIf(String::isNotBlank))
+        }
+        AddonTitleDetail(value.getString("id"), value.getString("type"), value.getString("title"),
+            value.optString("poster").takeIf(String::isNotBlank), value.optString("backdrop").takeIf(String::isNotBlank),
+            value.optString("year").takeIf(String::isNotBlank), value.optString("runtime").takeIf(String::isNotBlank),
+            value.arrayStrings("genres"), value.optString("synopsis").takeIf(String::isNotBlank),
+            value.optString("rating").takeIf(String::isNotBlank), value.arrayStrings("cast"), videos)
+    }.getOrNull()
+
+    private fun writeCachedDetail(key: String, detail: AddonTitleDetail) {
+        val videos = JSONArray().apply {
+            detail.videos.forEach { episode ->
+                put(JSONObject().put("id", episode.id).put("title", episode.title).put("season", episode.season)
+                    .put("episode", episode.episode).put("released", episode.released).put("overview", episode.overview)
+                    .put("thumbnail", episode.thumbnail))
+            }
+        }
+        val payload = JSONObject().put("id", detail.id).put("type", detail.type).put("title", detail.title)
+            .put("poster", detail.poster).put("backdrop", detail.backdrop).put("year", detail.year)
+            .put("runtime", detail.runtime).put("genres", JSONArray(detail.genres)).put("synopsis", detail.synopsis)
+            .put("rating", detail.rating).put("cast", JSONArray(detail.cast)).put("videos", videos)
+        cache.edit().putString(key, JSONObject().put("savedAt", System.currentTimeMillis()).put("payload", payload).toString()).apply()
+    }
+
+    private fun JSONObject.arrayStrings(key: String): List<String> {
+        val array = optJSONArray(key) ?: return emptyList()
+        return (0 until array.length()).map { array.optString(it) }
     }
 
     fun streamResults(type: String, id: String): Flow<StreamProviderResult> = channelFlow {
@@ -175,6 +233,11 @@ class AddonDetailRepository(context: android.content.Context) {
             cast = (value.optJSONArray("cast").toStringList() + value.optJSONArray("director").toStringList()).distinct(),
             videos = videos
         )
+    }
+
+    companion object {
+        private const val CACHE_TTL_MS = 20L * 60L * 1000L
+        private val memoryCache = ConcurrentHashMap<String, Pair<Long, AddonTitleDetail>>()
     }
 
     private fun JSONArray?.toStringList(): List<String> {
