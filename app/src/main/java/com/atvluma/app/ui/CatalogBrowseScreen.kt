@@ -178,7 +178,7 @@ fun CatalogBrowseScreen(
 @Composable
 internal fun SearchCatalogRow(item: AddonMetaPreview, onOpenItem: (AddonMetaPreview) -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().background(Color(0xFF17191E), RoundedCornerShape(12.dp)).clickable { onOpenItem(item) }.padding(10.dp),
+        Modifier.fillMaxWidth().background(Color(0xFF17191E), RoundedCornerShape(12.dp)).clickable { onOpenItem(item) }.lumaTvFocusable().padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
