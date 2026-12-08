@@ -27,6 +27,7 @@ import com.atvluma.app.data.addons.AddonCatalogRepository
 import com.atvluma.app.data.addons.CatalogFeed
 import com.atvluma.app.data.addons.HomeCatalogSection
 import com.atvluma.app.ui.theme.LumaGold
+import kotlinx.coroutines.CancellationException
 
 @Composable
 fun CatalogHomeScreen(
