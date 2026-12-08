@@ -149,7 +149,7 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
                 }
                 if (meta.type.equals("series", true)) {
                     items(episodes, key = { it.id }) { episode ->
-                        Row(Modifier.fillMaxWidth().clickable { streamEpisode = episode }.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().clickable { streamEpisode = episode }.lumaTvFocusable().padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(112.dp, 66.dp).background(Color(0xFF252932), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
                                 if (!episode.thumbnail.isNullOrBlank()) AsyncImage(episode.thumbnail, episode.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                 else Text("▶", color = LumaGold)
@@ -225,7 +225,7 @@ private fun StreamRow(stream: StreamOption, onClick: () -> Unit) {
         listOf("HDR10+", "HDR", "DV", "LATINO", "DUAL", "CASTELLANO", "HEVC", "H265", "ATMOS").forEach { if (text.contains(it)) add(it) }
         Regex("""\b\d+(?:[.,]\d+)?\s?(?:GB|GIB|MB|MIB)\b""").find(text)?.value?.let(::add)
     }.distinct()
-    Row(Modifier.fillMaxWidth().background(Color(0xFF252932), RoundedCornerShape(9.dp)).clickable(enabled = !stream.url.isNullOrBlank(), onClick = onClick).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().background(Color(0xFF252932), RoundedCornerShape(9.dp)).clickable(enabled = !stream.url.isNullOrBlank(), onClick = onClick).lumaTvFocusable().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(stream.displayName, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(stream.addonName, color = Color.Gray, fontSize = 10.sp)
