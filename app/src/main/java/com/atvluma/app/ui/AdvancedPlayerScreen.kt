@@ -101,9 +101,10 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
             .setMediaSourceFactory(mediaSourceFactory)
             .build()
             .apply {
-                playWhenReady = true
                 setMediaItem(MediaItem.fromUri(request.streamUrl))
+                if (request.resumePositionMs > 0L) seekTo(request.resumePositionMs)
                 prepare()
+                playWhenReady = true
             }
     }
     var playing by remember { mutableStateOf(true) }
@@ -452,7 +453,8 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                                 episodeId = nextId,
                                 requestHeaders = playerRequestHeaders(stream.behaviorHints),
                                 nextEpisodeId = null,
-                                nextEpisodeTitle = null
+                                nextEpisodeTitle = null,
+                                resumePositionMs = 0L
                             )
                             library.deleteProgress(previous.mediaType, previous.mediaId, previous.episodeId)
                             currentRequest = nextRequest
