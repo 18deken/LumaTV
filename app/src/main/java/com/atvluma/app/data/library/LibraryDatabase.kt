@@ -48,10 +48,12 @@ class LibraryDatabase(context: Context) : SQLiteOpenHelper(context.applicationCo
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { }
 
-    suspend fun saveProgress(entry: LibraryEntry) = withContext(Dispatchers.IO) {
+    suspend fun saveProgress(entry: LibraryEntry) = withContext(Dispatchers.IO) { saveProgressBlocking(entry) }
+
+    fun saveProgressBlocking(entry: LibraryEntry) {
         if (entry.positionMs <= 0L || entry.durationMs <= 0L || entry.positionMs >= entry.durationMs) {
             deleteProgressNow(entry.mediaType, entry.mediaId, entry.episodeId)
-            return@withContext
+            return
         }
         val values = ContentValues().apply {
             put("media_type", entry.mediaType); put("media_id", entry.mediaId)
