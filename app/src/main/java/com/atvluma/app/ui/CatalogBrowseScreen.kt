@@ -21,7 +21,7 @@ import com.atvluma.app.data.addons.AddonCatalogRepository
 import com.atvluma.app.data.addons.AddonMetaPreview
 import com.atvluma.app.data.addons.CatalogFeed
 import com.atvluma.app.ui.theme.LumaGold
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.collect
 
 @Composable
 fun CatalogBrowseScreen(
@@ -65,7 +65,7 @@ fun CatalogBrowseScreen(
         }
 
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
-            .collectLatest { lastVisible ->
+            .collect { lastVisible ->
                 if (canLoadMore && !loadingMore && !initialLoading && items.isNotEmpty() && lastVisible >= items.size - 3) {
                     loadingMore = true
                     try {
