@@ -17,6 +17,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,7 +74,7 @@ fun CatalogHomeScreen(
         ?: sections.firstOrNull()?.items?.firstOrNull()
 
     LazyColumn(
-        modifier = modifier.background(Color(0xFF090A0D)),
+        modifier = modifier.background(com.atvluma.app.ui.theme.LumaBackground),
         contentPadding = PaddingValues(bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -76,11 +83,12 @@ fun CatalogHomeScreen(
                 Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("◉", color = LumaGold, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(9.dp))
-                Text("LUMA", color = LumaGold, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 4.sp)
+                Image(painterResource(com.atvluma.app.R.drawable.luma_logo), contentDescription = "LUMA", modifier = Modifier.size(34.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("LUMA", color = Color(0xFFE8C073), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
                 Spacer(Modifier.weight(1f))
-                Text("DESCUBRE", color = Color.Gray, fontSize = 10.sp, letterSpacing = 2.sp)
+                IconButton(onClick = { }) { Icon(Icons.Default.Search, "Buscar", tint = LumaGold) }
+                IconButton(onClick = { }) { Icon(Icons.Default.Extension, "Addons", tint = LumaGold) }
             }
         }
         if (continueWatching.isNotEmpty()) item { ContinueWatchingRow(continueWatching, onResume) }
@@ -116,6 +124,13 @@ fun CatalogHomeScreen(
 
 @Composable
 private fun FeaturedHero(item: AddonMetaPreview?, loading: Boolean, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val library = remember(context) { LibraryDatabase(context) }
+    val scope = rememberCoroutineScope()
+    var inWatchlist by remember(item?.id) { mutableStateOf(false) }
+    LaunchedEffect(item?.id, item?.type) {
+        inWatchlist = item?.let { library.isInWatchlist(it.type, it.id) } ?: false
+    }
     Box(
         Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(250.dp)
             .clip(RoundedCornerShape(20.dp))
@@ -137,8 +152,8 @@ private fun FeaturedHero(item: AddonMetaPreview?, loading: Boolean, onClick: () 
                 contentScale = ContentScale.Crop
             )
         }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.9f), Color.Black.copy(alpha = 0.12f)))))
-        Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.82f).padding(22.dp)) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.08f), Color(0xFF0B0B0D).copy(alpha = 0.96f)))))
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(22.dp)) {
             Text("DESTACADO", color = LumaGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(Modifier.height(10.dp))
             Text(
@@ -156,6 +171,24 @@ private fun FeaturedHero(item: AddonMetaPreview?, loading: Boolean, onClick: () 
                 if (!item.description.isNullOrBlank()) {
                     Spacer(Modifier.height(5.dp))
                     Text(item.description, color = Color.White.copy(alpha = 0.76f), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = onClick, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDFB464), contentColor = Color(0xFF0B0B0D))) {
+                        Text("▶  REPRODUCIR", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val selected = item
+                            if (selected != null) scope.launch {
+                                if (inWatchlist) library.removeFromWatchlist(selected.type, selected.id)
+                                else library.addToWatchlist(selected.type, selected.id, selected.name, selected.poster, selected.background)
+                                inWatchlist = !inWatchlist
+                            }
+                        },
+                        border = androidx.compose.foundation.BorderStroke(1.dp, LumaGold),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    ) { Text(if (inWatchlist) "✓ MI LISTA" else "＋ MI LISTA", fontSize = 11.sp) }
                 }
             } else {
                 Text("Películas, series y más desde tus addons", color = Color.LightGray, fontSize = 12.sp)
@@ -192,7 +225,7 @@ private fun CatalogCarousel(section: HomeCatalogSection, onOpenFeed: (CatalogFee
 private fun CatalogPoster(item: AddonMetaPreview, onOpenItem: (AddonMetaPreview) -> Unit) {
     Column(Modifier.width(122.dp).clickable { onOpenItem(item) }.lumaTvFocusable()) {
         Box(
-            Modifier.fillMaxWidth().height(174.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF20232A))
+            Modifier.fillMaxWidth().height(183.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF141519))
         ) {
             if (!item.poster.isNullOrBlank()) {
                 AsyncImage(
@@ -251,10 +284,10 @@ private fun ContinueWatchingRow(entries: List<LibraryEntry>, onResume: (Playback
             entries.forEach { entry ->
                 val request = entry.playbackRequest()
                 if (request != null) Column(Modifier.width(122.dp).clickable { onResume(request) }.lumaTvFocusable()) {
-                    Box(Modifier.fillMaxWidth().height(174.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF20232A))) {
+                    Box(Modifier.fillMaxWidth().height(174.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF141519))) {
                         if (!entry.poster.isNullOrBlank()) AsyncImage(entry.poster, entry.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         LinearProgressIndicator(progress = { entry.progress }, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(5.dp),
-                            color = LumaGold, trackColor = Color(0xFF3A3D44))
+                            color = LumaGold, trackColor = Color(0xFF262420))
                         Surface(Modifier.align(Alignment.BottomEnd).padding(7.dp), color = Color.Black.copy(alpha = .75f), shape = RoundedCornerShape(5.dp)) {
                             Text("REANUDAR", color = LumaGold, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp))
                         }
