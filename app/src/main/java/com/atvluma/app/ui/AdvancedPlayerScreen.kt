@@ -154,6 +154,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
     }
     val focusRequester = remember { FocusRequester() }
     val originalOrientation = remember(activity) { activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    val originalBrightness = remember(activity) { activity?.window?.attributes?.screenBrightness ?: -1f }
     val originalSystemUi = remember(activity) { activity?.window?.decorView?.systemUiVisibility ?: 0 }
 
     BackHandler(enabled = true) {
@@ -222,6 +223,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
             exoPlayer.release()
             activity?.requestedOrientation = originalOrientation
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            activity?.window?.let { window -> window.attributes = window.attributes.apply { screenBrightness = originalBrightness } }
             activity?.window?.decorView?.systemUiVisibility = originalSystemUi
             activity?.let { WindowCompat.setDecorFitsSystemWindows(it.window, true) }
             PlaybackSession.isInPictureInPicture = false
