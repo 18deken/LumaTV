@@ -4,6 +4,10 @@ import android.content.Context
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
 
 data class CatalogFeed(
     val addon: AddonManifest,
@@ -32,6 +36,9 @@ data class AddonSearchGroup(
 )
 
 class AddonCatalogRepository(context: Context) {
+    private val cache = context.applicationContext.getSharedPreferences("luma_catalog_cache", Context.MODE_PRIVATE)
+    private val memoryCache = ConcurrentHashMap<String, String>()
+    private val cacheTtlMs = 20L * 60L * 1000L
     private val client = AddonHttpClient()
     private val registry = AddonRegistry(context, client)
 
@@ -50,8 +57,7 @@ class AddonCatalogRepository(context: Context) {
         return coroutineScope {
             feeds.map { feed ->
                 async {
-                    val items = runCatching { loadCatalogPage(feed, 0).items }
-                        .getOrDefault(emptyList())
+                    val items = runCatching { loadCatalogPage(feed, 0).items }.getOrDefault(emptyList())
                     HomeCatalogSection(feed, items)
                 }
             }.awaitAll().filter { it.items.isNotEmpty() }
@@ -64,6 +70,11 @@ class AddonCatalogRepository(context: Context) {
         genre: String? = null,
         pageSize: Int = 30
     ): CatalogPage {
+        val cacheKey = "catalog|" + feed.addon.url + "|" + feed.catalog.type + "|" + feed.catalog.id + "|" + skip + "|" + (genre ?: "")
+        readCache(cacheKey)?.let { json ->
+            val items = decodeMetas(json.optJSONArray("items"))
+            return CatalogPage(items, json.optInt("nextSkip", skip + items.size), json.optBoolean("hasMore", false))
+        }
         val args = linkedMapOf<String, String>()
         args["skip"] = skip.coerceAtLeast(0).toString()
         val genreExtra = feed.catalog.extra.firstOrNull { it.name.equals("genre", ignoreCase = true) }
@@ -72,11 +83,59 @@ class AddonCatalogRepository(context: Context) {
         }
         val results = client.catalog(feed.addon, feed.catalog.type, feed.catalog.id, args)
         val pageItems = results.take(pageSize)
-        return CatalogPage(
+        val page = CatalogPage(
             items = pageItems,
             nextSkip = skip.coerceAtLeast(0) + pageItems.size,
             hasMore = results.size >= pageSize
         )
+        val json = JSONObject().put("items", encodeMetas(page.items)).put("nextSkip", page.nextSkip).put("hasMore", page.hasMore)
+        writeCache(cacheKey, json)
+        return page
+    }
+
+    private fun readCache(key: String): JSONObject? {
+        val raw = memoryCache[key] ?: cache.getString(key, null) ?: return null
+        return runCatching {
+            val value = JSONObject(raw)
+            if (System.currentTimeMillis() - value.optLong("savedAt") > cacheTtlMs) {
+                memoryCache.remove(key)
+                cache.edit().remove(key).apply()
+                null
+            } else value.optJSONObject("payload")
+        }.getOrNull()
+    }
+
+    private fun writeCache(key: String, payload: JSONObject) {
+        val raw = JSONObject().put("savedAt", System.currentTimeMillis()).put("payload", payload).toString()
+        memoryCache[key] = raw
+        cache.edit().putString(key, raw).apply()
+    }
+
+    private fun encodeMetas(items: List<AddonMetaPreview>): JSONArray = JSONArray().apply {
+        items.forEach { item ->
+            put(JSONObject().put("id", item.id).put("type", item.type).put("name", item.name)
+                .put("poster", item.poster).put("background", item.background).put("description", item.description)
+                .put("releaseInfo", item.releaseInfo).put("imdbRating", item.imdbRating)
+                .put("genres", JSONArray(item.genres)))
+        }
+    }
+
+    private fun decodeMetas(array: JSONArray?): List<AddonMetaPreview> {
+        if (array == null) return emptyList()
+        return (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val id = item.optString("id")
+            val type = item.optString("type")
+            val name = item.optString("name")
+            if (id.isBlank() || type.isBlank() || name.isBlank()) null else AddonMetaPreview(
+                id, type, name, item.optString("poster").takeIf(String::isNotBlank),
+                item.optString("background").takeIf(String::isNotBlank),
+                item.optString("description").takeIf(String::isNotBlank),
+                item.optString("releaseInfo").takeIf(String::isNotBlank),
+                item.optString("imdbRating").takeIf(String::isNotBlank),
+                (0 until (item.optJSONArray("genres")?.length() ?: 0)).map { item.optJSONArray("genres")!!.optString(it) }
+            )
+        }
     }
 
     suspend fun searchAll(query: String): List<AddonSearchGroup> {
