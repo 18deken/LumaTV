@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -188,7 +189,7 @@ private fun TvContent(
     Row(Modifier.fillMaxSize().background(LumaBackground)) {
         Column(
             Modifier.width(railWidth).fillMaxHeight().background(Color(0xFF111216))
-                .onFocusChanged { railExpanded = it.hasFocus }
+                .focusGroup().onFocusChanged { railExpanded = it.hasFocus }
                 .padding(horizontal = if (railExpanded) 14.dp else 10.dp, vertical = 28.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
