@@ -27,16 +27,22 @@ import com.atvluma.app.data.addons.AddonCatalogRepository
 import com.atvluma.app.data.addons.CatalogFeed
 import com.atvluma.app.data.addons.HomeCatalogSection
 import com.atvluma.app.ui.theme.LumaGold
+import com.atvluma.app.data.library.LibraryDatabase
+import com.atvluma.app.data.library.LibraryEntry
 import kotlinx.coroutines.CancellationException
 
 @Composable
 fun CatalogHomeScreen(
     modifier: Modifier = Modifier,
     onOpenFeed: (CatalogFeed) -> Unit = {},
-    onOpenItem: (AddonMetaPreview) -> Unit = {}
+    onOpenItem: (AddonMetaPreview) -> Unit = {},
+    onResume: (PlaybackRequest) -> Unit = {}
 ) {
     val context = LocalContext.current
     val repository = remember(context) { AddonCatalogRepository(context) }
+    val library = remember(context) { LibraryDatabase(context) }
+    var continueWatching by remember { mutableStateOf<List<LibraryEntry>>(emptyList()) }
+    LaunchedEffect(library) { continueWatching = library.continueWatching() }
     var sections by remember { mutableStateOf<List<HomeCatalogSection>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -78,6 +84,7 @@ fun CatalogHomeScreen(
             }
         }
         item { FeaturedHero(featured, loading) { featured?.let(onOpenItem) } }
+        if (continueWatching.isNotEmpty()) item { ContinueWatchingRow(continueWatching, onResume) }
         if (loading && sections.isEmpty()) {
             item {
                 Column(Modifier.padding(top = 18.dp)) {
@@ -183,7 +190,7 @@ private fun CatalogCarousel(section: HomeCatalogSection, onOpenFeed: (CatalogFee
 
 @Composable
 private fun CatalogPoster(item: AddonMetaPreview, onOpenItem: (AddonMetaPreview) -> Unit) {
-    Column(Modifier.width(122.dp).clickable { onOpenItem(item) }) {
+    Column(Modifier.width(122.dp).clickable { onOpenItem(item) }.lumaTvFocusable()) {
         Box(
             Modifier.fillMaxWidth().height(174.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF20232A))
         ) {
@@ -229,4 +236,34 @@ internal fun metaLine(item: AddonMetaPreview): String {
     val year = item.releaseInfo?.take(4).orEmpty()
     val rating = item.imdbRating?.let { "★ $it" }.orEmpty()
     return listOf(year, rating).filter { it.isNotBlank() }.joinToString("  ·  ")
+}
+
+
+@Composable
+private fun ContinueWatchingRow(entries: List<LibraryEntry>, onResume: (PlaybackRequest) -> Unit) {
+    Column {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("SEGUIR VIENDO", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text("CONTINUAR", color = LumaGold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            entries.forEach { entry ->
+                val request = entry.playbackRequest()
+                if (request != null) Column(Modifier.width(122.dp).clickable { onResume(request) }.lumaTvFocusable()) {
+                    Box(Modifier.fillMaxWidth().height(174.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF20232A))) {
+                        if (!entry.poster.isNullOrBlank()) AsyncImage(entry.poster, entry.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        LinearProgressIndicator(progress = { entry.progress }, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(5.dp),
+                            color = LumaGold, trackColor = Color(0xFF3A3D44))
+                        Surface(Modifier.align(Alignment.BottomEnd).padding(7.dp), color = Color.Black.copy(alpha = .75f), shape = RoundedCornerShape(5.dp)) {
+                            Text("REANUDAR", color = LumaGold, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(7.dp))
+                    Text(entry.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("${(entry.progress * 100).toInt()}% visto", color = Color.Gray, fontSize = 9.sp)
+                }
+            }
+        }
+    }
 }
