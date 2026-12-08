@@ -4,12 +4,15 @@ import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.pm.ActivityInfo
 import android.net.Uri
+import android.media.AudioManager
+import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.util.Rational
 import android.util.TypedValue
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
@@ -51,6 +54,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.CaptionStyleCompat
 import com.atvluma.app.data.addons.AddonSubtitleRepository
 import com.atvluma.app.data.addons.ExternalSubtitle
 import com.atvluma.app.data.addons.AddonDetailRepository
@@ -137,6 +141,11 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
     var isPip by remember { mutableStateOf(false) }
     var externalSubtitleApplied by remember { mutableStateOf(false) }
     var showControls by remember { mutableStateOf(true) }
+    var controlsLocked by remember { mutableStateOf(false) }
+    var seekFeedback by remember { mutableStateOf<String?>(null) }
+    var gestureIndicator by remember { mutableStateOf<String?>(null) }
+    var subtitleGold by remember { mutableStateOf(true) }
+    val audioManager = remember(context) { context.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager }
     val controlsMenuOpen by remember {
         derivedStateOf { audioMenu || subtitleMenu || speedMenu || settingsMenu }
     }
@@ -209,7 +218,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
 
     LaunchedEffect(showControls, playing, controlsMenuOpen, showNextEpisode, isPip, scrubbing) {
         if (!showControls || !playing || controlsMenuOpen || showNextEpisode || isPip || scrubbing) return@LaunchedEffect
-        delay(4_500)
+        delay(3_000)
         showControls = false
     }
 
@@ -321,8 +330,55 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                         true
                     }
                     Key.Back, Key.Escape -> { onBack(); true }
-                    else -> { showControls = true; false }
+                    else -> { if (!controlsLocked) showControls = true; false }
                 }
+            }
+            .pointerInput(controlsLocked) {
+                detectTapGestures(
+                    onTap = { if (!controlsLocked) showControls = !showControls },
+                    onDoubleTap = { offset ->
+                        if (!controlsLocked) {
+                            val forward = offset.x >= size.width / 2f
+                            val target = if (forward) exoPlayer.currentPosition + 10_000L else max(0L, exoPlayer.currentPosition - 10_000L)
+                            exoPlayer.seekTo(target)
+                            seekFeedback = if (forward) "+10 s" else "−10 s"
+                            showControls = true
+                            scope.launch { delay(750); seekFeedback = null }
+                        }
+                    }
+                )
+            }
+            .pointerInput(controlsLocked) {
+                var dragAccumulator = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { dragAccumulator = 0f },
+                    onVerticalDrag = { change, dragAmount ->
+                        if (!controlsLocked) {
+                            dragAccumulator += dragAmount
+                            if (kotlin.math.abs(dragAccumulator) >= 12f) {
+                                val increase = dragAccumulator < 0f
+                                if (change.position.x < size.width / 2f) {
+                                    val attrs = activity?.window?.attributes
+                                    if (attrs != null) {
+                                        val current = if (attrs.screenBrightness < 0f) 0.5f else attrs.screenBrightness
+                                        attrs.screenBrightness = (current + if (increase) 0.035f else -0.035f).coerceIn(0.05f, 1f)
+                                        activity.window.attributes = attrs
+                                        gestureIndicator = "BRILLO " + (attrs.screenBrightness * 100).toInt() + "%"
+                                    }
+                                } else {
+                                    val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                                    val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                    val nextVolume = (currentVolume + if (increase) 1 else -1).coerceIn(0, maxVolume)
+                                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVolume, 0)
+                                    gestureIndicator = "VOLUMEN " + (nextVolume * 100 / maxVolume) + "%"
+                                }
+                                dragAccumulator = 0f
+                                scope.launch { delay(900); gestureIndicator = null }
+                            }
+                            change.consume()
+                        }
+                    }
+                )
             }
     ) {
         AndroidView(
@@ -339,16 +395,32 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                 view.player = exoPlayer
                 view.resizeMode = aspectMode
                 view.subtitleView?.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, subtitleSize)
+                view.subtitleView?.setApplyEmbeddedStyles(false)
+                view.subtitleView?.setStyle(CaptionStyleCompat(
+                    if (subtitleGold) AndroidColor.rgb(243, 210, 138) else AndroidColor.rgb(245, 245, 247),
+                    AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT,
+                    CaptionStyleCompat.EDGE_TYPE_OUTLINE, AndroidColor.BLACK, null
+                ))
             }
         )
 
         if (!isPip && !PlaybackSession.isInPictureInPicture) {
-            Box(
-                Modifier.fillMaxSize().pointerInput(Unit) {
-                    detectTapGestures(onTap = { showControls = !showControls })
+            seekFeedback?.let { feedback ->
+                Surface(Modifier.align(Alignment.Center), color = Color.Black.copy(alpha = .72f), shape = RoundedCornerShape(18.dp)) {
+                    Text(feedback, color = LumaGold, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp))
                 }
-            )
-            if (showControls || !playing || buffering || controlsMenuOpen) {
+            }
+            gestureIndicator?.let { indicator ->
+                Surface(Modifier.align(Alignment.Center), color = Color.Black.copy(alpha = .78f), shape = RoundedCornerShape(18.dp)) {
+                    Text(indicator, color = LumaGold, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(18.dp))
+                }
+            }
+            if (controlsLocked) {
+                IconButton(onClick = { controlsLocked = false; showControls = true }, modifier = Modifier.align(Alignment.TopEnd).padding(18.dp)) {
+                    Icon(Icons.Default.Settings, "Desbloquear controles", tint = LumaGold)
+                }
+            }
+            if ((showControls || !playing || buffering || controlsMenuOpen) && !controlsLocked) {
             Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .20f))) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
@@ -358,6 +430,9 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text(currentRequest.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
                         Text(request.mediaType.uppercase(Locale.ROOT), color = LumaGold, fontSize = 10.sp)
+                    }
+                    IconButton(onClick = { controlsLocked = true; showControls = false }) {
+                        Icon(Icons.Default.Settings, "Bloquear pantalla", tint = LumaGold)
                     }
                     IconButton(onClick = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -378,7 +453,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                 Spacer(Modifier.weight(1f))
                 if (buffering) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally), color = LumaGold)
                 playerError?.let { Text(it, color = Color(0xFFFFB4A9), modifier = Modifier.padding(16.dp)) }
-                Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = .72f)).padding(horizontal = 18.dp, vertical = 12.dp)) {
+                Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = .80f)).padding(horizontal = 18.dp, vertical = 12.dp)) {
                     Slider(
                         value = (if (scrubbing) scrubPosition else position.toFloat()).coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),
                         onValueChange = { showControls = true; scrubbing = true; scrubPosition = it },
@@ -454,6 +529,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(aspectLabel, color = Color.LightGray, fontSize = 10.sp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { subtitleGold = !subtitleGold }) { Text(if (subtitleGold) "Dorado" else "Blanco", color = if (subtitleGold) LumaGold else Color.White, fontSize = 10.sp) }
                             Text("Subtítulos", color = Color.LightGray, fontSize = 10.sp)
                             TextButton(onClick = { subtitleOffsetSeconds = (subtitleOffsetSeconds - 1).coerceAtLeast(-30) }) { Text("−", color = Color.White) }
                             Text("${subtitleOffsetSeconds}s", color = LumaGold, fontSize = 11.sp)
