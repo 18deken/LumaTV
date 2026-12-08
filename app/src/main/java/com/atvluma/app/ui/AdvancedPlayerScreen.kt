@@ -358,7 +358,9 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                     else -> { if (!controlsLocked) showControls = true; false }
                 }
             }
-            .pointerInput(controlsLocked) {
+    ) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize()            .pointerInput(controlsLocked) {
                 detectTapGestures(
                     onTap = { if (!controlsLocked) showControls = !showControls },
                     onDoubleTap = { offset ->
@@ -373,7 +375,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                     }
                 )
             }
-            .pointerInput(controlsLocked) {
+                .pointerInput(controlsLocked) {
                 var dragAccumulator = 0f
                 detectVerticalDragGestures(
                     onDragStart = { dragAccumulator = 0f },
@@ -405,9 +407,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                     }
                 )
             }
-    ) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
+,
             factory = { viewContext ->
                 PlayerView(viewContext).apply {
                     useController = false
