@@ -223,22 +223,22 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(request.mediaType, request.episodeId, request.mediaId) {
+    LaunchedEffect(currentRequest.mediaType, currentRequest.episodeId, currentRequest.mediaId) {
         subtitleLoading = true
         subtitleError = null
         externalSubtitles = runCatching {
-            subtitleRepository.load(request.mediaType, request.episodeId ?: request.mediaId)
+            subtitleRepository.load(currentRequest.mediaType, currentRequest.episodeId ?: currentRequest.mediaId)
         }.onFailure { subtitleError = it.message }.getOrDefault(emptyList())
         subtitleLoading = false
     }
 
-    LaunchedEffect(selectedExternalSubtitle, subtitleOffsetSeconds) {
+    LaunchedEffect(selectedExternalSubtitle, subtitleOffsetSeconds, currentRequest.streamUrl) {
         val selected = selectedExternalSubtitle
         if (selected == null) {
             if (externalSubtitleApplied) {
                 val wasPlaying = exoPlayer.isPlaying
                 val resumeAt = exoPlayer.currentPosition
-                exoPlayer.setMediaItem(MediaItem.fromUri(request.streamUrl))
+                exoPlayer.setMediaItem(MediaItem.fromUri(currentRequest.streamUrl))
                 exoPlayer.prepare()
                 exoPlayer.seekTo(resumeAt)
                 exoPlayer.playWhenReady = wasPlaying
@@ -260,7 +260,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                 .setLabel(selected.label ?: selected.language ?: "Subtítulo")
                 .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
                 .build()
-            val item = MediaItem.Builder().setUri(request.streamUrl)
+            val item = MediaItem.Builder().setUri(currentRequest.streamUrl)
                 .setSubtitleConfigurations(listOf(subtitleConfig)).build()
             exoPlayer.setMediaItem(item)
             exoPlayer.prepare()
@@ -323,7 +323,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                 ) {
                     IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Volver", tint = Color.White) }
                     Column(Modifier.weight(1f)) {
-                        Text(request.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(currentRequest.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
                         Text(request.mediaType.uppercase(Locale.ROOT), color = LumaGold, fontSize = 10.sp)
                     }
                     IconButton(onClick = {
@@ -464,6 +464,9 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                             )
                             library.deleteProgress(previous.mediaType, previous.mediaId, previous.episodeId)
                             httpFactory.setDefaultRequestProperties(nextRequest.requestHeaders)
+                            selectedExternalSubtitle = null
+                            pendingEmbeddedSubtitleLabel = null
+                            externalSubtitleApplied = false
                             currentRequest = nextRequest
                             exoPlayer.setMediaItem(MediaItem.fromUri(nextUrl))
                             exoPlayer.prepare()
