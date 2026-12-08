@@ -1,9 +1,8 @@
 package com.atvluma.app.data.addons
 
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -85,20 +84,20 @@ class AddonDetailRepository(context: android.content.Context) {
         } ?: throw AddonProtocolException("Los addons no devolvieron metadatos válidos para este título.")
     }
 
-    fun streamResults(type: String, id: String): Flow<StreamProviderResult> = callbackFlow {
+    fun streamResults(type: String, id: String): Flow<StreamProviderResult> = channelFlow {
         val addons = try {
             registry.installed().filter { it.supports("stream", type, id) }
         } catch (error: Exception) {
             trySend(StreamProviderResult("Luma", "", emptyList(), error.message ?: "No se pudieron cargar los addons."))
             close()
-            return@callbackFlow
+            return@channelFlow
         }
         if (addons.isEmpty()) {
             trySend(StreamProviderResult("Luma", "", emptyList(), "Ningún addon instalado ofrece streams para este contenido."))
             close()
             return@callbackFlow
         }
-        val jobs = addons.map { addon ->
+        addons.forEach { addon ->
             launch(Dispatchers.IO) {
                 val result = runCatching {
                     val array = fetchJson(addon.url, "stream", type, id).optJSONArray("streams") ?: JSONArray()
@@ -125,9 +124,6 @@ class AddonDetailRepository(context: android.content.Context) {
                 )
             }
         }
-        jobs.forEach { it.join() }
-        close()
-        awaitClose { jobs.forEach { it.cancel() } }
     }
 
     private fun fetchJson(manifestUrl: String, resource: String, type: String, id: String): JSONObject {
