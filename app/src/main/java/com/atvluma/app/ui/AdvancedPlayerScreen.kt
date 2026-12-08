@@ -45,8 +45,8 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoexoPlayer.ExoPlayer
+import androidx.media3.exoexoPlayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.atvluma.app.data.addons.AddonSubtitleRepository
@@ -76,7 +76,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
     val context = LocalContext.current
     val activity = context as? Activity
     val subtitleRepository = remember(context) { AddonSubtitleRepository(context) }
-    val player = remember(request.streamUrl, request.requestHeaders) {
+    val exoPlayer = remember(request.streamUrl, request.requestHeaders) {
         val httpFactory = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000)
@@ -130,7 +130,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 buffering = playbackState == Player.STATE_BUFFERING
                 if (playbackState == Player.STATE_READY) {
-                    duration = player.duration.coerceAtLeast(0L)
+                    duration = exoPlayer.duration.coerceAtLeast(0L)
                     buffering = false
                 }
             }
@@ -139,9 +139,9 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
             }
             override fun onTracksChanged(currentTracks: Tracks) { tracks = currentTracks }
         }
-        player.addListener(listener)
-        PlaybackSession.player = player
-        PlaybackSession.isPlaying = player.isPlaying
+        exoPlayer.addListener(listener)
+        PlaybackSession.player = exoPlayer
+        PlaybackSession.isPlaying = exoPlayer.isPlaying
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         activity?.window?.let { window ->
@@ -153,12 +153,12 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         onDispose {
-            player.removeListener(listener)
-            if (PlaybackSession.player === player) {
+            exoPlayer.removeListener(listener)
+            if (PlaybackSession.player === exoPlayer) {
                 PlaybackSession.player = null
                 PlaybackSession.isPlaying = false
             }
-            player.release()
+            exoPlayer.release()
             activity?.requestedOrientation = originalOrientation
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             activity?.window?.decorView?.systemUiVisibility = originalSystemUi
@@ -169,9 +169,9 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
 
     LaunchedEffect(player) {
         while (isActive) {
-            if (!scrubbing) position = player.currentPosition.coerceAtLeast(0L)
-            duration = player.duration.takeIf { it > 0L } ?: 0L
-            playing = player.isPlaying
+            if (!scrubbing) position = exoPlayer.currentPosition.coerceAtLeast(0L)
+            duration = exoPlayer.duration.takeIf { it > 0L } ?: 0L
+            playing = exoPlayer.isPlaying
             delay(400)
         }
     }
@@ -187,8 +187,8 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
 
     LaunchedEffect(selectedExternalSubtitle, subtitleOffsetSeconds) {
         val selected = selectedExternalSubtitle ?: return@LaunchedEffect
-        val wasPlaying = player.isPlaying
-        val resumeAt = player.currentPosition
+        val wasPlaying = exoPlayer.isPlaying
+        val resumeAt = exoPlayer.currentPosition
         runCatching {
             val original = subtitleRepository.download(selected)
             val shifted = shiftSubtitleTimestamps(original, subtitleOffsetSeconds * 1000)
@@ -203,10 +203,10 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                 .build()
             val item = MediaItem.Builder().setUri(request.streamUrl)
                 .setSubtitleConfigurations(listOf(subtitleConfig)).build()
-            player.setMediaItem(item)
-            player.prepare()
-            player.seekTo(resumeAt)
-            player.playWhenReady = wasPlaying
+            exoPlayer.setMediaItem(item)
+            exoPlayer.prepare()
+            exoPlayer.seekTo(resumeAt)
+            exoPlayer.playWhenReady = wasPlaying
         }.onFailure { subtitleError = it.message ?: "No se pudo cargar el subtítulo." }
     }
 
@@ -219,11 +219,11 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
-                    Key.MediaPlayPause, Key.Space, Key.Enter, Key.DirectionCenter -> { if (player.isPlaying) player.pause() else player.play(); true }
-                    Key.MediaPlay -> { player.play(); true }
-                    Key.MediaPause -> { player.pause(); true }
-                    Key.DirectionLeft -> { player.seekTo(max(0L, player.currentPosition - 10_000L)); true }
-                    Key.DirectionRight -> { player.seekTo(player.currentPosition + 10_000L); true }
+                    Key.MediaPlayPause, Key.Space, Key.Enter, Key.DirectionCenter -> { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play(); true }
+                    Key.MediaPlay -> { exoPlayer.play(); true }
+                    Key.MediaPause -> { exoPlayer.pause(); true }
+                    Key.DirectionLeft -> { exoPlayer.seekTo(max(0L, exoPlayer.currentPosition - 10_000L)); true }
+                    Key.DirectionRight -> { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L); true }
                     Key.Back, Key.Escape -> { onBack(); true }
                     else -> false
                 }
@@ -234,13 +234,13 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
             factory = { viewContext ->
                 PlayerView(viewContext).apply {
                     useController = false
-                    player = this@AdvancedPlayerScreen.let { player }
+                    player = exoPlayer
                     resizeMode = aspectMode
                     keepScreenOn = true
                 }
             },
             update = { view ->
-                view.player = player
+                view.player = exoPlayer
                 view.resizeMode = aspectMode
                 view.subtitleView?.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, subtitleSize)
             }
@@ -281,7 +281,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                     Slider(
                         value = (if (scrubbing) scrubPosition else position.toFloat()).coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),
                         onValueChange = { scrubbing = true; scrubPosition = it },
-                        onValueChangeFinished = { player.seekTo(scrubPosition.toLong()); position = scrubPosition.toLong(); scrubbing = false },
+                        onValueChangeFinished = { exoPlayer.seekTo(scrubPosition.toLong()); position = scrubPosition.toLong(); scrubbing = false },
                         valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
                         colors = SliderDefaults.colors(thumbColor = LumaGold, activeTrackColor = LumaGold)
                     )
@@ -290,11 +290,11 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                         Text("-${formatTime((duration - if (scrubbing) scrubPosition.toLong() else position).coerceAtLeast(0L))}", color = Color.White, fontSize = 11.sp)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { player.seekTo(max(0L, player.currentPosition - 10_000L)) }) { Icon(Icons.Default.Replay10, "Retroceder 10 segundos", tint = Color.White) }
-                        IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() }) {
+                        IconButton(onClick = { exoPlayer.seekTo(max(0L, exoPlayer.currentPosition - 10_000L)) }) { Icon(Icons.Default.Replay10, "Retroceder 10 segundos", tint = Color.White) }
+                        IconButton(onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }) {
                             Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play/Pause", tint = LumaGold, modifier = Modifier.size(38.dp))
                         }
-                        IconButton(onClick = { player.seekTo(player.currentPosition + 10_000L) }) { Icon(Icons.Default.Forward10, "Adelantar 10 segundos", tint = Color.White) }
+                        IconButton(onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L) }) { Icon(Icons.Default.Forward10, "Adelantar 10 segundos", tint = Color.White) }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         Box {
@@ -302,7 +302,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                             DropdownMenu(audioMenu, { audioMenu = false }) {
                                 if (audioChoices.isEmpty()) DropdownMenuItem(text = { Text("Sin pistas alternativas") }, onClick = { audioMenu = false })
                                 audioChoices.forEach { choice ->
-                                    DropdownMenuItem(text = { Text(choice.label) }, onClick = { selectTrack(player, choice, C.TRACK_TYPE_AUDIO); audioMenu = false })
+                                    DropdownMenuItem(text = { Text(choice.label) }, onClick = { selectTrack(exoPlayer, choice, C.TRACK_TYPE_AUDIO); audioMenu = false })
                                 }
                             }
                         }
@@ -311,14 +311,14 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                             DropdownMenu(subtitleMenu, { subtitleMenu = false }) {
                                 DropdownMenuItem(text = { Text("Desactivados") }, onClick = {
                                     selectedExternalSubtitle = null
-                                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                    exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
                                         .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
                                     subtitleMenu = false
                                 })
                                 textChoices.forEach { choice ->
                                     DropdownMenuItem(text = { Text("Integrado · ${choice.label}") }, onClick = {
                                         selectedExternalSubtitle = null
-                                        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
                                             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                                             .setOverrideForType(TrackSelectionOverride(choice.group.mediaTrackGroup, listOf(choice.trackIndex))).build()
                                         subtitleMenu = false
@@ -327,7 +327,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                                 if (externalSubtitles.isNotEmpty()) Divider()
                                 externalSubtitles.forEach { subtitle ->
                                     DropdownMenuItem(text = { Text("Externo · ${subtitle.label}") }, onClick = {
-                                        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()
+                                        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()
                                         selectedExternalSubtitle = subtitle
                                         subtitleMenu = false
                                     })
@@ -342,7 +342,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                                 listOf(.5f, .75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { value ->
                                     DropdownMenuItem(text = { Text("${value}x") }, onClick = {
                                         speed = value
-                                        player.setPlaybackSpeed(value)
+                                        exoPlayer.setPlaybackSpeed(value)
                                         speedMenu = false
                                     })
                                 }
@@ -380,7 +380,7 @@ private fun trackChoices(tracks: Tracks, type: Int): List<PlayerTrackChoice> =
     }
 
 private fun selectTrack(player: ExoPlayer, choice: PlayerTrackChoice, type: Int) {
-    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+    exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
         .setTrackTypeDisabled(type, false)
         .setOverrideForType(TrackSelectionOverride(choice.group.mediaTrackGroup, listOf(choice.trackIndex)))
         .build()
