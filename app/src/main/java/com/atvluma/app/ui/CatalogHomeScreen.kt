@@ -76,7 +76,7 @@ fun CatalogHomeScreen(
                 Text("DESCUBRE", color = Color.Gray, fontSize = 10.sp, letterSpacing = 2.sp)
             }
         }
-        item { FeaturedHero(featured, loading) { sections.firstOrNull()?.let { onOpenFeed(it.feed) } } }
+        item { FeaturedHero(featured, loading) { featured?.let(onOpenItem) } }
         if (loading && sections.isEmpty()) {
             item {
                 Column(Modifier.padding(top = 18.dp)) {
@@ -101,7 +101,7 @@ fun CatalogHomeScreen(
             }
         }
         items(sections, key = { it.feed.addon.url + "|" + it.feed.catalog.type + "|" + it.feed.catalog.id }) { section ->
-            CatalogCarousel(section, onOpenFeed)
+            CatalogCarousel(section, onOpenFeed, onOpenItem)
         }
     }
 }
@@ -157,7 +157,7 @@ private fun FeaturedHero(item: AddonMetaPreview?, loading: Boolean, onClick: () 
 }
 
 @Composable
-private fun CatalogCarousel(section: HomeCatalogSection, onOpenFeed: (CatalogFeed) -> Unit) {
+private fun CatalogCarousel(section: HomeCatalogSection, onOpenFeed: (CatalogFeed) -> Unit, onOpenItem: (AddonMetaPreview) -> Unit) {
     Column {
         Row(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 12.dp),
@@ -175,7 +175,7 @@ private fun CatalogCarousel(section: HomeCatalogSection, onOpenFeed: (CatalogFee
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            section.items.forEach { item -> CatalogPoster(item) }
+            section.items.forEach { item -> CatalogPoster(item, onOpenItem) }
         }
     }
 }
