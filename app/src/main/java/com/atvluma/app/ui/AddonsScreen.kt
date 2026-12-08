@@ -54,7 +54,7 @@ fun AddonsScreen(modifier: Modifier = Modifier) {
             Text("Instala proveedores compatibles con el protocolo Stremio.", color = Color.LightGray)
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17191E)), shape = RoundedCornerShape(18.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1D22)), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Instalar addon", color = LumaGold, fontWeight = FontWeight.Bold)
                     OutlinedTextField(
@@ -103,7 +103,7 @@ fun AddonsScreen(modifier: Modifier = Modifier) {
             item { Text("No hay addons cargados. Comprueba tu conexión o instala un proveedor.", color = Color.Gray) }
         }
         items(addons, key = { it.url }) { addon ->
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17191E)), shape = RoundedCornerShape(16.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1D22)), shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
