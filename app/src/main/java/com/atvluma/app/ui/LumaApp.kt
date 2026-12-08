@@ -123,7 +123,7 @@ private fun PhoneContent(
                 Spacer(Modifier.height(24.dp))
                 listOf("Cuenta", "Preferencias de reproducción", "Idioma", "Subtítulos", "Acerca de Luma", "Versión 0.1.0").forEach {
                     Text(it, color = Color.White, modifier = Modifier.fillMaxWidth().padding(vertical = 17.dp))
-                    HorizontalDivider(color = Color(0xFF292B30))
+                    HorizontalDivider(color = Color(0xFF2A2823))
                 }
             }
         }
@@ -238,7 +238,7 @@ private fun TvContent(
                     Spacer(Modifier.height(20.dp))
                     listOf("Cuenta", "Preferencias de reproducción", "Idioma", "Subtítulos", "Acerca de Luma", "Versión 0.1.0").forEach {
                         Text(it, color = Color.White, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp))
-                        HorizontalDivider(color = Color(0xFF292B30))
+                        HorizontalDivider(color = Color(0xFF2A2823))
                     }
                 }
             }
