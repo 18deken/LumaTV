@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +35,7 @@ fun LibraryScreen(
     var progress by remember { mutableStateOf<List<LibraryEntry>>(emptyList()) }
     var watchlist by remember { mutableStateOf<List<LibraryEntry>>(emptyList()) }
     var refresh by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(refresh) {
         progress = database.continueWatching()
@@ -52,14 +54,14 @@ fun LibraryScreen(
             LibraryRow(entry, "Continuar · ${(entry.progress * 100).toInt()}%", onClick = {
                 entry.playbackRequest()?.let(onResume)
             }, onRemove = {
-                LaunchedEffectKey.run { database.deleteProgress(entry.mediaType, entry.mediaId, entry.episodeId); refresh++ }
+                scope.launch { database.deleteProgress(entry.mediaType, entry.mediaId, entry.episodeId); refresh++ }
             })
         }
         item { LibrarySectionTitle("MI LISTA", watchlist.size) }
         if (watchlist.isEmpty()) item { EmptyLibraryMessage("Agrega títulos desde su pantalla de detalle para guardarlos aquí.") }
         items(watchlist, key = { "w:${it.mediaType}:${it.mediaId}" }) { entry ->
             LibraryRow(entry, entry.mediaType.uppercase(), onClick = { onOpenTitle(entry) }, onRemove = {
-                LaunchedEffectKey.run { database.removeFromWatchlist(entry.mediaType, entry.mediaId); refresh++ }
+                scope.launch { database.removeFromWatchlist(entry.mediaType, entry.mediaId); refresh++ }
             })
         }
     }
@@ -98,8 +100,4 @@ private fun LibraryRow(entry: LibraryEntry, subtitle: String, onClick: () -> Uni
         }
         IconButton(onClick = onRemove) { Text("×", color = Color.LightGray, fontSize = 22.sp) }
     }
-}
-
-private object LaunchedEffectKey {
-    var run: (suspend () -> Unit) -> Unit = { }
 }
