@@ -2,22 +2,23 @@
 
 Independent Android streaming application for Android phones, tablets and Android TV.
 
-## Principles
-- One shared product core with adaptive device experiences.
-- Touch-first phone UI, expanded tablet UI, D-pad/remote-first TV UI.
-- Independent codebase and identity; no runtime dependency on Stremio Origin.
-- Separate provider engines for Stremio-compatible addons and IPTV sources.
-
 ## Stack
-Kotlin, Jetpack Compose, Material 3, AndroidX Media3, Room, DataStore, Gradle Version Catalog and GitHub Actions.
+Kotlin, Jetpack Compose, Material 3, AndroidX Media3, Room, DataStore, OkHttp, Coil, Gradle Version Catalog and GitHub Actions.
 
-## Provider roadmap
-- Addons: Stremio-compatible manifest, catalog, metadata and stream contracts.
-- IPTV: M3U/M3U8 playlists, Xtream Codes-compatible services and XMLTV EPG.
-- Shared Media3 playback layer for streams resolved by either engine.
+## Addon support
+The app includes an independent Stremio-compatible HTTP(S) addon engine:
+- Install and uninstall addons using their manifest URL.
+- Validate addon manifests and read resources, types, ID prefixes and catalogs.
+- Query catalog, metadata, streams and subtitles endpoints.
+- Cinemeta is registered by default; the home screen loads its popular movie and series catalogs.
+- Addons and their manifest URLs are managed locally.
 
-## Current implementation
-The app includes adaptive navigation, an initial Sources screen, local source metadata registration and an M3U EXTINF parser. The current screen does not yet download playlists or authenticate with Xtream. Xtream passwords are not persisted pending encrypted credential storage. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the milestone checklist and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for boundaries.
+IPFS/IPNS and legacy transports are outside the current implementation. The addon engine retrieves stream and subtitle descriptors; playback and subtitle rendering are separate player features.
+
+## IPTV roadmap
+M3U/M3U8 and Xtream source registration exists as an initial UI foundation. Remote playlist import, Xtream authentication, XMLTV EPG and IPTV playback remain under development.
 
 ## Build
 Requires JDK 17 and Android SDK Platform 35. Open in Android Studio or run `gradle assembleDebug`.
+
+See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for implementation details and remaining work.
