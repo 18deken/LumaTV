@@ -2,13 +2,11 @@ package com.atvluma.app.ui
 
 import android.app.Activity
 import android.app.PictureInPictureParams
-import android.os.Build
-import android.util.Rational
 import android.content.pm.ActivityInfo
 import android.net.Uri
-import android.util.TypedValue
+import android.os.Build
 import android.util.Rational
-import android.app.PictureInPictureParams
+import android.util.TypedValue
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
