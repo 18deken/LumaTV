@@ -1,0 +1,230 @@
+package com.atvluma.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.atvluma.app.data.addons.*
+import com.atvluma.app.ui.theme.LumaGold
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collect
+import java.util.Locale
+
+data class PlaybackRequest(
+    val streamUrl: String, val title: String, val mediaType: String, val mediaId: String,
+    val poster: String?, val backdrop: String?, val episodeId: String? = null,
+    val season: Int? = null, val episode: Int? = null
+)
+
+@Composable
+fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: () -> Unit, onOpenPlayer: (PlaybackRequest) -> Unit) {
+    val context = LocalContext.current
+    val repository = remember(context) { AddonDetailRepository(context) }
+    var detail by remember(item.id) { mutableStateOf<AddonTitleDetail?>(null) }
+    var loading by remember(item.id) { mutableStateOf(true) }
+    var error by remember(item.id) { mutableStateOf<String?>(null) }
+    var season by remember { mutableIntStateOf(0) }
+    var seasonMenu by remember { mutableStateOf(false) }
+    var streamEpisode by remember { mutableStateOf<DetailEpisode?>(null) }
+    var batches by remember { mutableStateOf<List<StreamProviderResult>>(emptyList()) }
+    var loadingStreams by remember { mutableStateOf(false) }
+    var addonFilter by remember { mutableStateOf("Todos") }
+    var resolutionFilter by remember { mutableStateOf("Todas") }
+    var addonMenu by remember { mutableStateOf(false) }
+    var resolutionMenu by remember { mutableStateOf(false) }
+
+    LaunchedEffect(item.id, item.type) {
+        loading = true
+        try { detail = repository.loadDetail(item.type, item.id) }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { error = e.message ?: "No fue posible cargar el detalle." }
+        finally { loading = false }
+    }
+    LaunchedEffect(streamEpisode, detail) {
+        val episode = streamEpisode ?: return@LaunchedEffect
+        val meta = detail ?: return@LaunchedEffect
+        batches = emptyList()
+        loadingStreams = true
+        addonFilter = "Todos"
+        resolutionFilter = "Todas"
+        try {
+            val type = if (meta.type.equals("series", true)) "series" else meta.type
+            repository.streamResults(type, episode.id).collect { batches = batches + it }
+        } catch (e: CancellationException) { throw e }
+        finally { loadingStreams = false }
+    }
+
+    val meta = detail
+    val seasons = meta?.videos.orEmpty().mapNotNull { it.season }.distinct().sorted()
+    val chosenSeason = seasons.getOrNull(season) ?: seasons.firstOrNull()
+    val episodes = meta?.videos.orEmpty().filter { it.season == chosenSeason }.sortedBy { it.episode ?: Int.MAX_VALUE }
+    val streams = batches.flatMap { it.streams }
+    val addons = listOf("Todos") + streams.map { it.addonName }.distinct().sorted()
+    val filtered = streams.filter {
+        (addonFilter == "Todos" || addonFilter == it.addonName) &&
+            (resolutionFilter == "Todas" || streamResolution(it) == resolutionFilter)
+    }
+
+    Box(modifier.fillMaxSize().background(Color(0xFF090A0D))) {
+        when {
+            loading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = LumaGold)
+            meta == null -> Column(Modifier.align(Alignment.Center).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(error ?: "No se encontraron metadatos.", color = Color.White)
+                TextButton(onClick = onBack) { Text("Volver", color = LumaGold) }
+            }
+            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
+                item {
+                    Box(Modifier.fillMaxWidth().height(300.dp).background(Color(0xFF1B1D22))) {
+                        val hero = meta.backdrop ?: meta.poster ?: item.background ?: item.poster
+                        if (!hero.isNullOrBlank()) AsyncImage(hero, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(.15f), Color(0xFF090A0D)))))
+                        TextButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) { Text("‹ Volver", color = Color.White) }
+                        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
+                            if (!meta.poster.isNullOrBlank()) AsyncImage(meta.poster, meta.title, Modifier.width(100.dp).height(148.dp), contentScale = ContentScale.Crop)
+                            Column(Modifier.weight(1f)) {
+                                Text(meta.title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 29.sp)
+                                Text(listOfNotNull(meta.year, meta.runtime, meta.rating?.let { "★ $it" }).joinToString(" · "), color = LumaGold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+                item {
+                    Column(Modifier.padding(20.dp)) {
+                        if (meta.genres.isNotEmpty()) Text(meta.genres.joinToString(" · "), color = LumaGold, fontSize = 12.sp)
+                        Spacer(Modifier.height(10.dp))
+                        Text(meta.synopsis ?: "Sin sinopsis disponible.", color = Color(0xFFE2E2E2), fontSize = 14.sp, lineHeight = 21.sp)
+                        if (meta.cast.isNotEmpty()) {
+                            Spacer(Modifier.height(15.dp))
+                            Text("REPARTO PRINCIPAL", color = LumaGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(meta.cast.take(12).joinToString(" · "), color = Color.LightGray, fontSize = 12.sp)
+                        }
+                        if (meta.type.equals("series", true) && meta.videos.isNotEmpty()) {
+                            Spacer(Modifier.height(22.dp))
+                            Text("TEMPORADAS Y EPISODIOS", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Box {
+                                TextButton(onClick = { seasonMenu = true }) { Text("Temporada ${chosenSeason ?: 1} ▾", color = LumaGold) }
+                                DropdownMenu(expanded = seasonMenu, onDismissRequest = { seasonMenu = false }) {
+                                    seasons.forEachIndexed { index, value ->
+                                        DropdownMenuItem(text = { Text("Temporada $value") }, onClick = { season = index; seasonMenu = false })
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (meta.type.equals("series", true)) {
+                    items(episodes, key = { it.id }) { episode ->
+                        Row(Modifier.fillMaxWidth().clickable { streamEpisode = episode }.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(112.dp, 66.dp).background(Color(0xFF252932), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                                if (!episode.thumbnail.isNullOrBlank()) AsyncImage(episode.thumbnail, episode.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                else Text("▶", color = LumaGold)
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("E${episode.episode ?: "—"} · ${episode.title}", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 2)
+                                Text(episode.released ?: "Fecha no disponible", color = LumaGold, fontSize = 10.sp)
+                                if (!episode.overview.isNullOrBlank()) Text(episode.overview, color = Color.LightGray, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                } else item {
+                    Button(onClick = { streamEpisode = DetailEpisode(meta.id, meta.title, null, null, null, null, null) }, Modifier.fillMaxWidth().padding(horizontal = 20.dp), colors = ButtonDefaults.buttonColors(containerColor = LumaGold, contentColor = Color.Black)) {
+                        Text("▶  REPRODUCIR", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+
+    if (streamEpisode != null && meta != null) {
+        AlertDialog(
+            onDismissRequest = { streamEpisode = null }, containerColor = Color(0xFF17191E),
+            title = { Column { Text("Seleccionar fuente", color = Color.White, fontWeight = FontWeight.Bold); Text(streamEpisode?.title ?: meta.title, color = Color.LightGray, fontSize = 12.sp) } },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 470.dp)) {
+                    Row {
+                        Box {
+                            TextButton(onClick = { addonMenu = true }) { Text("Addon: $addonFilter ▾", color = LumaGold) }
+                            DropdownMenu(addonMenu, { addonMenu = false }) {
+                                addons.forEach { TextButton(onClick = { addonFilter = it; addonMenu = false }) { Text(it) } }
+                            }
+                        }
+                        Box {
+                            TextButton(onClick = { resolutionMenu = true }) { Text("Calidad: $resolutionFilter ▾", color = LumaGold) }
+                            DropdownMenu(resolutionMenu, { resolutionMenu = false }) {
+                                listOf("Todas", "4K", "1080p", "720p", "480p").forEach { TextButton(onClick = { resolutionFilter = it; resolutionMenu = false }) { Text(it) } }
+                            }
+                        }
+                    }
+                    if (loadingStreams && batches.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(12.dp)) {
+                        CircularProgressIndicator(Modifier.size(18.dp), color = LumaGold, strokeWidth = 2.dp)
+                        Spacer(Modifier.width(10.dp)); Text("Consultando addons en paralelo...", color = Color.LightGray, fontSize = 12.sp)
+                    }
+                    Text("${streams.size} fuentes · ${batches.size} addons respondieron", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.padding(6.dp))
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        items(filtered) { stream ->
+                            StreamRow(stream) {
+                                val url = stream.url
+                                if (!url.isNullOrBlank()) {
+                                    onOpenPlayer(PlaybackRequest(url, streamEpisode?.title ?: meta.title, meta.type, meta.id, meta.poster, meta.backdrop, streamEpisode?.id?.takeIf { it != meta.id }, streamEpisode?.season, streamEpisode?.episode))
+                                    streamEpisode = null
+                                }
+                            }
+                        }
+                        batches.filter { it.error != null }.forEach { batch -> item { Text("${batch.addonName}: ${batch.error}", color = Color(0xFFFFB4A9), fontSize = 10.sp) } }
+                        if (!loadingStreams && filtered.isEmpty()) item { Text("No hay fuentes disponibles con estos filtros.", color = Color.Gray, modifier = Modifier.padding(10.dp)) }
+                    }
+                    if (loadingStreams) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp), color = LumaGold)
+                }
+            },
+            confirmButton = { TextButton(onClick = { streamEpisode = null }) { Text("Cerrar", color = LumaGold) } }
+        )
+    }
+}
+
+@Composable
+private fun StreamRow(stream: StreamOption, onClick: () -> Unit) {
+    val text = listOfNotNull(stream.name, stream.title, stream.description).joinToString(" ").uppercase(Locale.ROOT)
+    val resolution = streamResolution(stream)
+    val badges = buildList {
+        if (resolution != null) add(resolution)
+        listOf("HDR10+", "HDR", "DV", "LATINO", "DUAL", "CASTELLANO", "HEVC", "H265", "ATMOS").forEach { if (text.contains(it)) add(it) }
+        Regex("""\b\d+(?:[.,]\d+)?\s?(?:GB|GIB|MB|MIB)\b""").find(text)?.value?.let(::add)
+    }.distinct()
+    Row(Modifier.fillMaxWidth().background(Color(0xFF252932), RoundedCornerShape(9.dp)).clickable(enabled = !stream.url.isNullOrBlank(), onClick = onClick).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stream.displayName, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(stream.addonName, color = Color.Gray, fontSize = 10.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                badges.forEach { Surface(color = LumaGold.copy(alpha = .16f), shape = RoundedCornerShape(4.dp)) { Text(it, color = LumaGold, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp)) } }
+            }
+            if (stream.url.isNullOrBlank()) Text("Requiere un resolvedor adicional (infoHash).", color = Color(0xFFFFC07A), fontSize = 9.sp)
+        }
+        Text(if (stream.url.isNullOrBlank()) "—" else "▶", color = LumaGold)
+    }
+}
+
+private fun streamResolution(stream: StreamOption): String? {
+    val text = listOfNotNull(stream.name, stream.title, stream.description).joinToString(" ").uppercase(Locale.ROOT)
+    return when {
+        Regex("""\b(2160P|4K|UHD)\b""").containsMatchIn(text) -> "4K"
+        Regex("""\b1080P\b""").containsMatchIn(text) -> "1080p"
+        Regex("""\b720P\b""").containsMatchIn(text) -> "720p"
+        Regex("""\b480P\b""").containsMatchIn(text) -> "480p"
+        else -> null
+    }
+}

@@ -1,6 +1,7 @@
 package com.atvluma.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
@@ -28,7 +29,8 @@ import kotlinx.coroutines.flow.collect
 fun CatalogBrowseScreen(
     feed: CatalogFeed,
     modifier: Modifier = Modifier,
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    onOpenItem: (AddonMetaPreview) -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val repository = remember(context) { AddonCatalogRepository(context) }
@@ -150,7 +152,7 @@ fun CatalogBrowseScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(items, key = { feed.addon.url + "|" + it.type + "|" + it.id }) { item ->
-                    SearchCatalogRow(item)
+                    SearchCatalogRow(item, onOpenItem)
                 }
                 if (loadingMore) {
                     item { Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) {
@@ -174,9 +176,9 @@ fun CatalogBrowseScreen(
 }
 
 @Composable
-internal fun SearchCatalogRow(item: AddonMetaPreview) {
+internal fun SearchCatalogRow(item: AddonMetaPreview, onOpenItem: (AddonMetaPreview) -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().background(Color(0xFF17191E), RoundedCornerShape(12.dp)).padding(10.dp),
+        Modifier.fillMaxWidth().background(Color(0xFF17191E), RoundedCornerShape(12.dp)).clickable { onOpenItem(item) }.padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

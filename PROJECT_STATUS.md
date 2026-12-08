@@ -31,6 +31,17 @@
 - [x] Loading, skeleton, empty, network error and retry states
 - [x] Home, Search and Addons navigation connected on phone, tablet and Android TV
 
+## Milestone 3 — title detail and stream selection
+- [x] Detail metadata lookup through `/meta/{type}/{id}.json` for compatible installed addons
+- [x] Detail backdrop, poster, title, release year, runtime, genres, synopsis, IMDb rating and cast
+- [x] Series season selection and episode list with thumbnail, number, title, release date and overview
+- [x] Parallel stream requests to every installed addon declaring the stream resource
+- [x] Incremental stream results as each provider responds, with per-addon error isolation
+- [x] Stream quality, HDR/DV, language, audio and file-size badges
+- [x] Filter stream list by addon and resolution
+- [x] Playback handoff model carries selected URL and title/episode metadata to the player route
+- [x] Detail navigation wired from Home, catalog browser and unified search on phone, tablet and Android TV
+
 ## Known scope boundaries
 - Supports remote addon HTTP(S) endpoints over HTTPS only. IPFS/IPNS and legacy transports are not implemented.
 - Addons without a catalog declaring the search extra cannot be searched through the unified search.
