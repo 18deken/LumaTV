@@ -360,7 +360,8 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
             }
     ) {
         AndroidView(
-            modifier = Modifier.fillMaxSize()            .pointerInput(controlsLocked) {
+            modifier = Modifier.fillMaxSize()
+                .pointerInput(controlsLocked) {
                 detectTapGestures(
                     onTap = { if (!controlsLocked) showControls = !showControls },
                     onDoubleTap = { offset ->
@@ -406,8 +407,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                         }
                     }
                 )
-            }
-,
+            },
             factory = { viewContext ->
                 PlayerView(viewContext).apply {
                     useController = false
