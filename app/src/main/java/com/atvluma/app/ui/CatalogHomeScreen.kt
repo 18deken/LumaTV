@@ -49,7 +49,8 @@ fun CatalogHomeScreen(
     modifier: Modifier = Modifier,
     onOpenFeed: (CatalogFeed) -> Unit = {},
     onOpenItem: (AddonMetaPreview) -> Unit = {},
-    onResume: (PlaybackRequest) -> Unit = {}
+    onResume: (PlaybackRequest) -> Unit = {},
+    onNavigate: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
     val repository = remember(context) { AddonCatalogRepository(context) }
@@ -93,8 +94,8 @@ fun CatalogHomeScreen(
                 Spacer(Modifier.width(10.dp))
                 Text("LUMA", color = Color(0xFFE8C073), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = { }) { Icon(Icons.Default.Search, "Buscar", tint = LumaGold) }
-                IconButton(onClick = { }) { Icon(Icons.Default.Extension, "Addons", tint = LumaGold) }
+                IconButton(onClick = { onNavigate(1) }) { Icon(Icons.Default.Search, "Buscar", tint = LumaGold) }
+                IconButton(onClick = { onNavigate(3) }) { Icon(Icons.Default.Extension, "Addons", tint = LumaGold) }
             }
         }
         if (continueWatching.isNotEmpty()) item { ContinueWatchingRow(continueWatching, onResume) }
