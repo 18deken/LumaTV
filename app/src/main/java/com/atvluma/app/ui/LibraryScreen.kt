@@ -84,7 +84,7 @@ private fun EmptyLibraryMessage(message: String) {
 private fun LibraryRow(entry: LibraryEntry, subtitle: String, onClick: () -> Unit, onRemove: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)
         .clip(RoundedCornerShape(12.dp)).background(Color(0xFF17191E))
-        .clickable(onClick = onClick).focusable().padding(10.dp),
+        .clickable(onClick = onClick).lumaTvFocusable().padding(10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(76.dp, 108.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF292D35))) {
             if (!entry.poster.isNullOrBlank()) AsyncImage(entry.poster, entry.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
