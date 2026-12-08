@@ -88,12 +88,14 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
     var showNextEpisode by remember { mutableStateOf(false) }
     var loadingNextEpisode by remember { mutableStateOf(false) }
     var nextEpisodeError by remember { mutableStateOf<String?>(null) }
-    val exoPlayer = remember(request.streamUrl, request.requestHeaders) {
-        val httpFactory = DefaultHttpDataSource.Factory()
+    val httpFactory = remember(request.requestHeaders) {
+        DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
             .setDefaultRequestProperties(request.requestHeaders)
+    }
+    val exoPlayer = remember(request.streamUrl, request.requestHeaders) {
         val dataSourceFactory = DefaultDataSource.Factory(context, httpFactory)
         val mediaSourceFactory = DefaultMediaSourceFactory(context)
             .setDataSourceFactory(dataSourceFactory)
@@ -457,6 +459,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                                 resumePositionMs = 0L
                             )
                             library.deleteProgress(previous.mediaType, previous.mediaId, previous.episodeId)
+                            httpFactory.setDefaultRequestProperties(nextRequest.requestHeaders)
                             currentRequest = nextRequest
                             exoPlayer.setMediaItem(MediaItem.fromUri(nextUrl))
                             exoPlayer.prepare()
