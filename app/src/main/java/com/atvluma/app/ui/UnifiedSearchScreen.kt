@@ -126,7 +126,7 @@ fun UnifiedSearchScreen(modifier: Modifier = Modifier, onOpenItem: (com.atvluma.
                         Text(group.addonName, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                     items(group.items, key = { group.addonUrl + "|" + it.type + "|" + it.id }) { item ->
-                        SearchCatalogRow(item)
+                        SearchCatalogRow(item, onOpenItem)
                     }
                 }
             }
