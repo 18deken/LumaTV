@@ -1,6 +1,14 @@
 package com.atvluma.app.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -183,7 +191,7 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
             title = { Column { Text("Seleccionar fuente", color = Color.White, fontWeight = FontWeight.Bold); Text(streamEpisode?.title ?: meta.title, color = Color.LightGray, fontSize = 12.sp) } },
             text = {
                 Column(Modifier.fillMaxWidth().heightIn(max = 470.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("Todos", "4K", "1080p", "Latino", "Español").forEach { filter ->
                             FilterChip(
                                 selected = when (filter) {
@@ -222,9 +230,9 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
                             }
                         }
                     }
-                    if (loadingStreams && batches.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(12.dp)) {
-                        CircularProgressIndicator(Modifier.size(18.dp), color = LumaGold, strokeWidth = 2.dp)
-                        Spacer(Modifier.width(10.dp)); Text("Consultando addons en paralelo...", color = Color.LightGray, fontSize = 12.sp)
+                    if (loadingStreams && batches.isEmpty()) {
+                        Text("Consultando addons en paralelo...", color = Color.LightGray, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
+                        repeat(3) { StreamSkeletonRow() }
                     }
                     Text("${streams.size} fuentes · ${batches.size} addons respondieron", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.padding(6.dp))
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -264,6 +272,31 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
             },
             confirmButton = { TextButton(onClick = { streamEpisode = null }) { Text("Cerrar", color = LumaGold) } }
         )
+    }
+}
+
+
+@Composable
+private fun StreamSkeletonRow() {
+    val transition = rememberInfiniteTransition(label = "luma-stream-shimmer")
+    val shift by transition.animateFloat(
+        initialValue = -220f, targetValue = 420f,
+        animationSpec = infiniteRepeatable(tween(1_200, easing = LinearEasing), RepeatMode.Restart),
+        label = "stream-shimmer-shift"
+    )
+    val brush = Brush.linearGradient(
+        listOf(Color(0xFF141519), Color(0xFF24252B), Color(0xFF141519)),
+        start = androidx.compose.ui.geometry.Offset(shift, 0f),
+        end = androidx.compose.ui.geometry.Offset(shift + 220f, 80f)
+    )
+    Column(Modifier.fillMaxWidth().background(Color(0xFF141519), RoundedCornerShape(9.dp)).padding(12.dp)) {
+        Box(Modifier.fillMaxWidth(.58f).height(13.dp).background(brush, RoundedCornerShape(4.dp)))
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth(.32f).height(9.dp).background(brush, RoundedCornerShape(4.dp)))
+        Spacer(Modifier.height(9.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(3) { Box(Modifier.width(48.dp).height(16.dp).background(brush, RoundedCornerShape(4.dp))) }
+        }
     }
 }
 
