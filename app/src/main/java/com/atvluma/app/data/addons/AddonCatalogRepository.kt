@@ -85,24 +85,24 @@ class AddonCatalogRepository(context: Context) {
         val feeds = installedFeeds().filter { feed ->
             feed.catalog.extra.any { it.name.equals("search", ignoreCase = true) }
         }
+        if (feeds.isEmpty()) return emptyList()
         val resultsByFeed = coroutineScope {
             feeds.map { feed ->
                 async {
-                    val items = runCatching {
+                    runCatching {
                         client.catalog(
                             feed.addon,
                             feed.catalog.type,
                             feed.catalog.id,
                             mapOf("search" to term, "skip" to "0")
                         )
-                    }.getOrDefault(emptyList())
-                    feed to items
+                    }.map { items -> feed to items }
                 }
             }.awaitAll()
         }
-        val allResults = resultsByFeed.flatMap { (feed, items) ->
-            items.map { feed to it }
-        }
+        val successful = resultsByFeed.mapNotNull { it.getOrNull() }
+        if (successful.isEmpty()) throw AddonProtocolException("No fue posible conectar con los addons de búsqueda.")
+        val allResults = successful.flatMap { (feed, items) -> items.map { feed to it } }
         return allResults.groupBy { (feed, item) ->
             Triple(feed.addon.url, feed.addon.name, item.type)
         }.map { (key, matches) ->
