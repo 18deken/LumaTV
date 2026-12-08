@@ -1,29 +1,35 @@
 # Project status
 
 ## Milestone 0 — repository foundation
-- [x] Independent project identity: ATV Luma
-- [x] Application ID: com.atvluma.app
-- [x] Kotlin / Compose application shell
-- [x] TV, phone and tablet form-factor detection baseline
-- [x] Initial adaptive navigation patterns
-- [x] Luma dark / gold design tokens
-- [x] Media3, Room and DataStore dependencies declared
+- [x] Independent Kotlin / Jetpack Compose Android application
+- [x] Adaptive phone, tablet and Android TV navigation
+- [x] Luma dark / gold design system
 - [x] GitHub Actions debug APK workflow
-- [x] Initial CI debug build previously verified
-- [ ] Android Studio sync and physical-device smoke test
 
-## Milestone 1 — provider source foundation
-- [x] Add Sources destination to phone, tablet and Android TV navigation
-- [x] Initial M3U/M3U8 EXTINF parser (name, tvg-id, logo and group)
-- [x] Source registration UI for M3U URL and Xtream server/user
-- [x] Persist source metadata locally and support deleting a source
-- [x] Declare Android internet permission
-- [x] Document separate LumaAddonEngine and LumaIPTVEngine boundaries
-- [ ] Remote M3U download/import and parser integration
-- [ ] Encrypted Xtream credential storage
-- [ ] Xtream authentication and categories/channels/VOD/series API
-- [ ] XMLTV EPG parsing and channel matching
-- [ ] Connect sources to shared Media3 playback
-- [ ] Addon manifest installation, catalog/metadata/stream requests
+## Milestone 1 — Stremio-compatible addon engine
+- [x] Parse and normalize HTTPS manifest URLs
+- [x] Fetch and validate addon manifests
+- [x] Parse declared resources, supported types, ID prefixes and catalogs
+- [x] Install and uninstall addons with local URL persistence
+- [x] Default Cinemeta addon registration
+- [x] HTTP clients for catalog, metadata, streams and subtitles resources
+- [x] Catalog extras encoded as protocol path arguments
+- [x] Home screen loads movie/top and series/top from Cinemeta
+- [x] Addons management screen displays manifests, capabilities and catalogs
+- [x] OkHttp network client with bounded connection/read/call timeouts
+- [x] Android Internet permission declared
 
-The current Sources screen registers and stores source metadata. It does not yet authenticate with providers, import playlist contents or start playback. Xtream passwords are not persisted.
+## Known scope boundaries
+- Supports HTTP(S) addon protocol URLs over HTTPS only. IPFS/IPNS and legacy transports are not implemented.
+- Cinemeta is the default metadata/catalog addon; it does not provide playback streams or subtitles.
+- Addon streams and subtitles are retrieved as protocol data; playback, external subtitle rendering, and track selection belong to the player milestone.
+- Search requests are supported through catalog extra arguments when an addon declares search support; a unified cross-addon search UI is a later feature.
+- Addon URLs are stored locally. No account sync or cloud addon backup exists yet.
+
+## Next milestones
+- [ ] Unified catalog and search aggregation
+- [ ] Detail UI, seasons and episode navigation
+- [ ] Media3 playback integration
+- [ ] External audio/subtitle track handling
+- [ ] Continue Watching and playback progress persistence
+- [ ] IPTV M3U/Xtream runtime and XMLTV EPG
