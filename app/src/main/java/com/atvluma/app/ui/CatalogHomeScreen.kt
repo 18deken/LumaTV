@@ -120,7 +120,7 @@ private fun FeaturedHero(item: AddonMetaPreview?, loading: Boolean, onClick: () 
         Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(250.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF39444C), Color(0xFF15191F))))
-            .clickable(enabled = item != null, onClick = onClick)
+            .clickable(enabled = item != null, onClick = onClick).lumaTvFocusable()
     ) {
         if (!item?.background.isNullOrBlank()) {
             AsyncImage(
