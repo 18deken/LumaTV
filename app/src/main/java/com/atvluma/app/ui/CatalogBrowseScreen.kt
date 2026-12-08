@@ -46,31 +46,31 @@ fun CatalogBrowseScreen(
         items = emptyList()
         hasMore = false
         listState.scrollToItem(0)
+        var nextSkip = 0
+        var canLoadMore = false
         try {
-            val page = repository.loadCatalogPage(feed, 0, selectedGenre)
-            items = page.items
-            hasMore = page.hasMore
+            val firstPage = repository.loadCatalogPage(feed, 0, selectedGenre)
+            items = firstPage.items
+            nextSkip = firstPage.nextSkip
+            canLoadMore = firstPage.hasMore
+            hasMore = firstPage.hasMore
             if (items.isEmpty()) error = "Este catálogo no devolvió resultados."
         } catch (exception: Exception) {
             error = exception.message ?: "No fue posible cargar este catálogo."
         } finally {
             initialLoading = false
         }
-    }
 
-    LaunchedEffect(feed, selectedGenre) {
-        var skip = 0
-        var canLoadMore = false
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
             .collectLatest { lastVisible ->
-                if (canLoadMore && !loadingMore && !initialLoading && lastVisible >= items.size - 3) {
+                if (canLoadMore && !loadingMore && !initialLoading && items.isNotEmpty() && lastVisible >= items.size - 3) {
                     loadingMore = true
                     try {
-                        val page = repository.loadCatalogPage(feed, skip, selectedGenre)
+                        val page = repository.loadCatalogPage(feed, nextSkip, selectedGenre)
                         items = items + page.items
-                        skip = page.nextSkip
-                        canLoadMore = page.hasMore
-                        hasMore = page.hasMore
+                        nextSkip = page.nextSkip
+                        canLoadMore = page.hasMore && page.items.isNotEmpty()
+                        hasMore = canLoadMore
                     } catch (exception: Exception) {
                         error = exception.message ?: "No fue posible cargar más resultados."
                         canLoadMore = false
@@ -80,12 +80,6 @@ fun CatalogBrowseScreen(
                     }
                 }
             }
-    }
-
-    LaunchedEffect(items, initialLoading) {
-        if (!initialLoading && items.isNotEmpty()) {
-            hasMore = items.size >= 30 || hasMore
-        }
     }
 
     Column(modifier.fillMaxSize().background(Color(0xFF090A0D))) {
