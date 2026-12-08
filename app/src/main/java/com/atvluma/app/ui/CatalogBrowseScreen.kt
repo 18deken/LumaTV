@@ -93,7 +93,7 @@ fun CatalogBrowseScreen(
             }
     }
 
-    Column(modifier.fillMaxSize().background(Color(0xFF090A0D))) {
+    Column(modifier.fillMaxSize().background(Color(0xFF0B0B0D))) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -178,12 +178,12 @@ fun CatalogBrowseScreen(
 @Composable
 internal fun SearchCatalogRow(item: AddonMetaPreview, onOpenItem: (AddonMetaPreview) -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().background(Color(0xFF17191E), RoundedCornerShape(12.dp)).clickable { onOpenItem(item) }.lumaTvFocusable().padding(10.dp),
+        Modifier.fillMaxWidth().background(Color(0xFF1C1D22), RoundedCornerShape(12.dp)).clickable { onOpenItem(item) }.lumaTvFocusable().padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         androidx.compose.foundation.layout.Box(
-            Modifier.width(76.dp).height(108.dp).background(Color(0xFF252932), RoundedCornerShape(8.dp))
+            Modifier.width(76.dp).height(108.dp).background(Color(0xFF141519), RoundedCornerShape(8.dp))
         ) {
             if (!item.poster.isNullOrBlank()) {
                 coil.compose.AsyncImage(
