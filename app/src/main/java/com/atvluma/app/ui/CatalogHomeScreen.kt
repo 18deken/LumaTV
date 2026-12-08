@@ -1,5 +1,11 @@
 package com.atvluma.app.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -255,11 +261,23 @@ private fun CatalogPoster(item: AddonMetaPreview, onOpenItem: (AddonMetaPreview)
 
 @Composable
 private fun SkeletonCatalogRow() {
+    val transition = rememberInfiniteTransition(label = "luma-shimmer")
+    val shift by transition.animateFloat(
+        initialValue = -300f,
+        targetValue = 700f,
+        animationSpec = infiniteRepeatable(tween(1_350, easing = LinearEasing), RepeatMode.Restart),
+        label = "shimmer-shift"
+    )
+    val shimmer = Brush.linearGradient(
+        colors = listOf(Color(0xFF141519), Color(0xFF24252B), Color(0xFF141519)),
+        start = androidx.compose.ui.geometry.Offset(shift, 0f),
+        end = androidx.compose.ui.geometry.Offset(shift + 260f, 180f)
+    )
     Column(Modifier.padding(top = 22.dp)) {
-        Box(Modifier.padding(start = 20.dp).width(150.dp).height(17.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF292C33)))
+        Box(Modifier.padding(start = 20.dp).width(150.dp).height(17.dp).clip(RoundedCornerShape(5.dp)).background(shimmer))
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             repeat(4) {
-                Box(Modifier.width(122.dp).height(174.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF1C2027)))
+                Box(Modifier.width(122.dp).height(183.dp).clip(RoundedCornerShape(12.dp)).background(shimmer))
             }
         }
     }
