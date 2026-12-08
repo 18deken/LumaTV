@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.atvluma.app.data.addons.CatalogFeed
 import com.atvluma.app.ui.theme.*
 
 private data class LumaTitle(val name: String, val genre: String, val colors: List<Color>, val tag: String)
@@ -37,6 +38,7 @@ private val icons = listOf("⌂", "⌕", "♡", "◇", "▤", "⚙")
 fun LumaApp() {
     val formFactor = rememberLumaFormFactor()
     var selected by remember { mutableIntStateOf(0) }
+    var activeFeed by remember { mutableStateOf<CatalogFeed?>(null) }
     when (formFactor) {
         LumaFormFactor.PHONE -> Scaffold(
             containerColor = LumaBackground,
@@ -45,7 +47,7 @@ fun LumaApp() {
                     destinations.forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = selected == index,
-                            onClick = { selected = index },
+                            onClick = { selected = index; activeFeed = null },
                             icon = { Text(icons[index], fontSize = 21.sp) },
                             label = { Text(label, fontSize = 10.sp) },
                             colors = NavigationBarItemDefaults.colors(
@@ -60,7 +62,7 @@ fun LumaApp() {
                 }
             }
         ) { padding ->
-            PhoneContent(Modifier.fillMaxSize().padding(padding), selected)
+            PhoneContent(Modifier.fillMaxSize().padding(padding), selected, activeFeed = activeFeed, onOpenFeed = { activeFeed = it }, onBackFromFeed = { activeFeed = null })
         }
         LumaFormFactor.TABLET -> Row(Modifier.fillMaxSize().background(LumaBackground)) {
             NavigationRail(containerColor = Color(0xFF101115)) {
@@ -68,14 +70,14 @@ fun LumaApp() {
                 Text("L", color = LumaGold, fontSize = 27.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(16.dp))
                 Spacer(Modifier.height(20.dp))
                 destinations.forEachIndexed { index, label ->
-                    NavigationRailItem(selected = selected == index, onClick = { selected = index },
+                    NavigationRailItem(selected = selected == index, onClick = { selected = index; activeFeed = null },
                         icon = { Text(icons[index], fontSize = 22.sp) }, label = { Text(label) },
                         colors = NavigationRailItemDefaults.colors(selectedIconColor = LumaGold, selectedTextColor = LumaGold))
                 }
             }
-            PhoneContent(Modifier.weight(1f).fillMaxHeight(), selected, wide = true)
+            PhoneContent(Modifier.weight(1f).fillMaxHeight(), selected, wide = true, activeFeed = activeFeed, onOpenFeed = { activeFeed = it }, onBackFromFeed = { activeFeed = null })
         }
-        LumaFormFactor.TV -> TvContent(selected) { selected = it }
+        LumaFormFactor.TV -> TvContent(selected, { selected = it; activeFeed = null }, activeFeed, { activeFeed = it }, { activeFeed = null })
     }
 }
 
@@ -213,7 +215,7 @@ private fun GenreChip(label: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TvContent(selected: Int, onSelect: (Int) -> Unit) {
+private fun TvContent(\n    selected: Int,\n    onSelect: (Int) -> Unit,\n    activeFeed: CatalogFeed?,\n    onOpenFeed: (CatalogFeed) -> Unit,\n    onBackFromFeed: () -> Unit\n) {
     Row(Modifier.fillMaxSize().background(LumaBackground)) {
         Column(
             Modifier.width(205.dp).fillMaxHeight().background(Color(0xFF101115)).padding(horizontal = 18.dp, vertical = 28.dp)
@@ -238,7 +240,7 @@ private fun TvContent(selected: Int, onSelect: (Int) -> Unit) {
         }
         Box(Modifier.weight(1f).fillMaxHeight()) {
             when (selected) {
-                0 -> CatalogHomeScreen(Modifier.fillMaxSize())
+                0 -> {\n                    if (activeFeed != null) CatalogBrowseScreen(activeFeed, Modifier.fillMaxSize(), onBackFromFeed)\n                    else CatalogHomeScreen(Modifier.fillMaxSize(), onOpenFeed)\n                }
                 1 -> UnifiedSearchScreen(Modifier.fillMaxSize())
                 3 -> AddonsScreen(Modifier.fillMaxSize())
                 4 -> SourcesScreen(Modifier.fillMaxSize())
