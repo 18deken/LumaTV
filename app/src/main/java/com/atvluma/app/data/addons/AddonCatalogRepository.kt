@@ -27,7 +27,7 @@ class AddonCatalogRepository(context: Context) {
                 ?: catalogs.firstOrNull { it.type == "movie" }
             val series = catalogs.firstOrNull { it.type == "series" && it.matchesPopular() }
                 ?: catalogs.firstOrNull { it.type == "series" }
-            val trending = catalogs.firstOrNull { it.matchesTrending() }
+            val trending = catalogs.firstOrNull { it.matchesTrending() } ?: movie ?: series
             listOfNotNull(
                 movie?.let { Triple(addon, it, "Películas") },
                 series?.let { Triple(addon, it, "Series") },
