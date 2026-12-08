@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.atvluma.app.data.addons.*
 import com.atvluma.app.ui.theme.LumaGold
+import com.atvluma.app.data.library.LibraryDatabase
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 import java.util.Locale
@@ -28,13 +30,17 @@ import java.util.Locale
 data class PlaybackRequest(
     val streamUrl: String, val title: String, val mediaType: String, val mediaId: String,
     val poster: String?, val backdrop: String?, val episodeId: String? = null,
-    val season: Int? = null, val episode: Int? = null, val requestHeaders: Map<String, String> = emptyMap()
+    val season: Int? = null, val episode: Int? = null, val requestHeaders: Map<String, String> = emptyMap(),
+    val nextEpisodeId: String? = null, val nextEpisodeTitle: String? = null
 )
 
 @Composable
 fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: () -> Unit, onOpenPlayer: (PlaybackRequest) -> Unit) {
     val context = LocalContext.current
     val repository = remember(context) { AddonDetailRepository(context) }
+    val library = remember(context) { LibraryDatabase(context) }
+    val scope = rememberCoroutineScope()
+    var inWatchlist by remember(item.id, item.type) { mutableStateOf(false) }
     var detail by remember(item.id) { mutableStateOf<AddonTitleDetail?>(null) }
     var loading by remember(item.id) { mutableStateOf(true) }
     var error by remember(item.id) { mutableStateOf<String?>(null) }
@@ -49,6 +55,7 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
     var resolutionMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(item.id, item.type) {
+        inWatchlist = library.isInWatchlist(item.type, item.id)
         loading = true
         try { detail = repository.loadDetail(item.type, item.id) }
         catch (e: CancellationException) { throw e }
@@ -73,6 +80,10 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
     val seasons = meta?.videos.orEmpty().mapNotNull { it.season }.distinct().sorted()
     val chosenSeason = seasons.getOrNull(season) ?: seasons.firstOrNull()
     val episodes = meta?.videos.orEmpty().filter { it.season == chosenSeason }.sortedBy { it.episode ?: Int.MAX_VALUE }
+    val nextEpisode = streamEpisode?.let { current ->
+        val index = episodes.indexOfFirst { it.id == current.id }
+        if (index >= 0) episodes.getOrNull(index + 1) else null
+    }
     val streams = batches.flatMap { it.streams }
     val addons = listOf("Todos") + streams.map { it.addonName }.distinct().sorted()
     val filtered = streams.filter {
@@ -108,6 +119,14 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
                         if (meta.genres.isNotEmpty()) Text(meta.genres.joinToString(" · "), color = LumaGold, fontSize = 12.sp)
                         Spacer(Modifier.height(10.dp))
                         Text(meta.synopsis ?: "Sin sinopsis disponible.", color = Color(0xFFE2E2E2), fontSize = 14.sp, lineHeight = 21.sp)
+                        Spacer(Modifier.height(14.dp))
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                if (inWatchlist) library.removeFromWatchlist(meta.type, meta.id)
+                                else library.addToWatchlist(meta.type, meta.id, meta.title, meta.poster, meta.backdrop)
+                                inWatchlist = !inWatchlist
+                            }
+                        }) { Text(if (inWatchlist) "✓ En mi lista" else "＋ Agregar a mi lista", color = LumaGold) }
                         if (meta.cast.isNotEmpty()) {
                             Spacer(Modifier.height(15.dp))
                             Text("REPARTO PRINCIPAL", color = LumaGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -180,7 +199,7 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
                             StreamRow(stream) {
                                 val url = stream.url
                                 if (!url.isNullOrBlank()) {
-                                    onOpenPlayer(PlaybackRequest(url, streamEpisode?.title ?: meta.title, meta.type, meta.id, meta.poster, meta.backdrop, streamEpisode?.id?.takeIf { it != meta.id }, streamEpisode?.season, streamEpisode?.episode, streamRequestHeaders(stream.behaviorHints)))
+                                    onOpenPlayer(PlaybackRequest(url, streamEpisode?.title ?: meta.title, meta.type, meta.id, meta.poster, meta.backdrop, streamEpisode?.id?.takeIf { it != meta.id }, streamEpisode?.season, streamEpisode?.episode, streamRequestHeaders(stream.behaviorHints), nextEpisode?.id, nextEpisode?.title))
                                     streamEpisode = null
                                 }
                             }
