@@ -82,6 +82,7 @@ fun LumaApp() {
 @Composable
 private fun PhoneContent(modifier: Modifier, selected: Int, wide: Boolean = false) {
     if (selected == 0) { CatalogHomeScreen(modifier); return }
+    if (selected == 1) { UnifiedSearchScreen(modifier); return }
     if (selected == 3) { AddonsScreen(modifier); return }
     if (selected == 4) { SourcesScreen(modifier); return }
     LazyColumn(modifier.background(LumaBackground), contentPadding = PaddingValues(bottom = 26.dp)) {
