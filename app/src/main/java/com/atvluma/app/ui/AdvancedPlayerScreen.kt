@@ -559,8 +559,9 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                             TextButton(onClick = { subtitleOffsetSeconds = (subtitleOffsetSeconds - 1).coerceAtLeast(-30) }) { Text("−", color = Color.White) }
                             Text("${subtitleOffsetSeconds}s", color = LumaGold, fontSize = 11.sp)
                             TextButton(onClick = { subtitleOffsetSeconds = (subtitleOffsetSeconds + 1).coerceAtMost(30) }) { Text("+", color = Color.White) }
-                            TextButton(onClick = { subtitleSize = (subtitleSize - 2f).coerceAtLeast(14f) }) { Text("A−", color = Color.White) }
-                            TextButton(onClick = { subtitleSize = (subtitleSize + 2f).coerceAtMost(40f) }) { Text("A+", color = Color.White) }
+                            TextButton(onClick = { subtitleSize = 18f }) { Text("Peq", color = if (subtitleSize == 18f) LumaGold else Color.White, fontSize = 10.sp) }
+                            TextButton(onClick = { subtitleSize = 22f }) { Text("Normal", color = if (subtitleSize == 22f) LumaGold else Color.White, fontSize = 10.sp) }
+                            TextButton(onClick = { subtitleSize = 28f }) { Text("Grande", color = if (subtitleSize == 28f) LumaGold else Color.White, fontSize = 10.sp) }
                         }
                     }
                 }
