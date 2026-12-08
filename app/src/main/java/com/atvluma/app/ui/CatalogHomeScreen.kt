@@ -32,7 +32,8 @@ import kotlinx.coroutines.CancellationException
 @Composable
 fun CatalogHomeScreen(
     modifier: Modifier = Modifier,
-    onOpenFeed: (CatalogFeed) -> Unit = {}
+    onOpenFeed: (CatalogFeed) -> Unit = {},
+    onOpenItem: (AddonMetaPreview) -> Unit = {}
 ) {
     val context = LocalContext.current
     val repository = remember(context) { AddonCatalogRepository(context) }
@@ -181,8 +182,8 @@ private fun CatalogCarousel(section: HomeCatalogSection, onOpenFeed: (CatalogFee
 }
 
 @Composable
-private fun CatalogPoster(item: AddonMetaPreview) {
-    Column(Modifier.width(122.dp)) {
+private fun CatalogPoster(item: AddonMetaPreview, onOpenItem: (AddonMetaPreview) -> Unit) {
+    Column(Modifier.width(122.dp).clickable { onOpenItem(item) }) {
         Box(
             Modifier.fillMaxWidth().height(174.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF20232A))
         ) {
