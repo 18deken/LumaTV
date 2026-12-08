@@ -30,8 +30,8 @@ private val titles = listOf(
     LumaTitle("Planeta Azul", "Documental · 2025", listOf(Color(0xFF24556A), Color(0xFF111A20)), ""),
     LumaTitle("Después del silencio", "Drama · 2024", listOf(Color(0xFF67523B), Color(0xFF1B1714)), "")
 )
-private val destinations = listOf("Inicio", "Buscar", "Mi lista", "Fuentes", "Ajustes")
-private val icons = listOf("⌂", "⌕", "♡", "▤", "⚙")
+private val destinations = listOf("Inicio", "Buscar", "Mi lista", "Addons", "Fuentes", "Ajustes")
+private val icons = listOf("⌂", "⌕", "♡", "◇", "▤", "⚙")
 
 @Composable
 fun LumaApp() {
@@ -81,10 +81,9 @@ fun LumaApp() {
 
 @Composable
 private fun PhoneContent(modifier: Modifier, selected: Int, wide: Boolean = false) {
-    if (selected == 3) {
-        SourcesScreen(modifier)
-        return
-    }
+    if (selected == 0) { CatalogHomeScreen(modifier); return }
+    if (selected == 3) { AddonsScreen(modifier); return }
+    if (selected == 4) { SourcesScreen(modifier); return }
     LazyColumn(modifier.background(LumaBackground), contentPadding = PaddingValues(bottom = 26.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -214,6 +213,9 @@ private fun GenreChip(label: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun TvContent(selected: Int, onSelect: (Int) -> Unit) {
+    if (selected == 0) { CatalogHomeScreen(Modifier.fillMaxSize()); return }
+    if (selected == 3) { AddonsScreen(Modifier.fillMaxSize()); return }
+    if (selected == 4) { SourcesScreen(Modifier.fillMaxSize()); return }
     Row(Modifier.fillMaxSize().background(LumaBackground)) {
         Column(Modifier.width(190.dp).fillMaxHeight().background(Color(0xFF101115)).padding(horizontal = 20.dp, vertical = 30.dp)) {
             Text("◉  LUMA", color = LumaGold, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
@@ -246,8 +248,6 @@ private fun TvContent(selected: Int, onSelect: (Int) -> Unit) {
                 item { TvPosterRow(titles.take(5)) }
                 item { SectionHeader("Recomendado para ti", "VER TODO") }
                 item { TvPosterRow(titles.drop(1)) }
-            } else if (selected == 3) {
-                item { SourcesScreen(Modifier.fillMaxWidth().height(760.dp)) }
             } else {
                 item { Text(destinations[selected], color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold) }
                 item { Spacer(Modifier.height(20.dp)); TvPosterRow(titles) }
