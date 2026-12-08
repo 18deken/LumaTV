@@ -21,7 +21,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 @Composable
-fun UnifiedSearchScreen(modifier: Modifier = Modifier) {
+fun UnifiedSearchScreen(modifier: Modifier = Modifier, onOpenItem: (com.atvluma.app.data.addons.AddonMetaPreview) -> Unit = {}) {
     val context = LocalContext.current
     val repository = remember(context) { AddonCatalogRepository(context) }
     var query by remember { mutableStateOf("") }
