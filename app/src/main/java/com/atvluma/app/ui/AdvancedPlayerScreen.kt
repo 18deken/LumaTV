@@ -42,11 +42,13 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.exoexoPlayer.ExoPlayer
-import androidx.media3.exoexoPlayer.source.DefaultMediaSourceFactory
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.atvluma.app.data.addons.AddonSubtitleRepository
@@ -121,7 +123,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
 
     BackHandler(enabled = true) { onBack() }
 
-    DisposableEffect(player, activity) {
+    DisposableEffect(exoPlayer, activity) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
@@ -167,7 +169,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(player) {
+    LaunchedEffect(exoPlayer) {
         while (isActive) {
             if (!scrubbing) position = exoPlayer.currentPosition.coerceAtLeast(0L)
             duration = exoPlayer.duration.takeIf { it > 0L } ?: 0L
@@ -379,7 +381,7 @@ private fun trackChoices(tracks: Tracks, type: Int): List<PlayerTrackChoice> =
         }
     }
 
-private fun selectTrack(player: ExoPlayer, choice: PlayerTrackChoice, type: Int) {
+private fun selectTrack(exoPlayer: ExoPlayer, choice: PlayerTrackChoice, type: Int) {
     exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
         .setTrackTypeDisabled(type, false)
         .setOverrideForType(TrackSelectionOverride(choice.group.mediaTrackGroup, listOf(choice.trackIndex)))
