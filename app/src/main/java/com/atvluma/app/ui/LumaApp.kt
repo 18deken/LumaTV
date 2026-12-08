@@ -152,8 +152,7 @@ private fun HeroCard(wide: Boolean) {
         Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.78f).padding(22.dp)) {
             Text("LUMA ORIGINAL", color = LumaGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Spacer(Modifier.height(12.dp))
-            Text("Más historias.
-Más emoción.", color = Color.White, fontSize = if (wide) 35.sp else 29.sp, lineHeight = 35.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Más historias.\nMás emoción.", color = Color.White, fontSize = if (wide) 35.sp else 29.sp, lineHeight = 35.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(10.dp))
             Text("Descubre un universo de películas y series.", color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp)
             Spacer(Modifier.height(20.dp))
@@ -258,8 +257,7 @@ private fun TvHero() {
         Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.6f).padding(30.dp)) {
             Text("LUMA EXCLUSIVE", color = LumaGold, fontSize = 11.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(14.dp))
-            Text("El siguiente capítulo
-comienza aquí.", color = Color.White, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold)
+            Text("El siguiente capítulo\ncomienza aquí.", color = Color.White, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(12.dp))
             Text("Películas y series para descubrir algo nuevo.", color = Color.LightGray, fontSize = 14.sp)
             Spacer(Modifier.height(18.dp))
