@@ -207,8 +207,8 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(showControls, playing, controlsMenuOpen, showNextEpisode, isPip) {
-        if (!showControls || !playing || controlsMenuOpen || showNextEpisode || isPip) return@LaunchedEffect
+    LaunchedEffect(showControls, playing, controlsMenuOpen, showNextEpisode, isPip, scrubbing) {
+        if (!showControls || !playing || controlsMenuOpen || showNextEpisode || isPip || scrubbing) return@LaunchedEffect
         delay(4_500)
         showControls = false
     }
@@ -381,7 +381,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                 Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = .72f)).padding(horizontal = 18.dp, vertical = 12.dp)) {
                     Slider(
                         value = (if (scrubbing) scrubPosition else position.toFloat()).coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),
-                        onValueChange = { scrubbing = true; scrubPosition = it },
+                        onValueChange = { showControls = true; scrubbing = true; scrubPosition = it },
                         onValueChangeFinished = { exoPlayer.seekTo(scrubPosition.toLong()); position = scrubPosition.toLong(); scrubbing = false },
                         valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
                         colors = SliderDefaults.colors(thumbColor = LumaGold, activeTrackColor = LumaGold)
