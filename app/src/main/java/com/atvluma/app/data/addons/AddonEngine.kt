@@ -50,6 +50,7 @@ object AddonUrlParser {
         }
         require(parsed.username.isEmpty() && parsed.password.isEmpty()) { "No incluyas credenciales en la URL." }
         require(parsed.host.isNotBlank()) { "La URL debe incluir un servidor." }
+        require(parsed.isHttps) { "Por seguridad, ATV Luma requiere HTTPS para addons remotos." }
         val path = parsed.encodedPath.trimEnd('/')
         val builder = parsed.newBuilder()
         if (!path.endsWith("/manifest.json", true)) builder.encodedPath((if (path.isEmpty()) "" else path) + "/manifest.json")
