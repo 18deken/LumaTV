@@ -5,94 +5,108 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
-data class HomeCatalogSection(
-    val title: String,
-    val items: List<AddonMetaPreview>
+data class CatalogFeed(
+    val addon: AddonManifest,
+    val catalog: AddonCatalog,
+    val title: String
 )
 
-data class AddonSearchHit(
-    val item: AddonMetaPreview,
-    val addonName: String
+data class HomeCatalogSection(
+    val feed: CatalogFeed,
+    val items: List<AddonMetaPreview>
+) {
+    val title: String get() = feed.title
+}
+
+data class CatalogPage(
+    val items: List<AddonMetaPreview>,
+    val nextSkip: Int,
+    val hasMore: Boolean
+)
+
+data class AddonSearchGroup(
+    val addonName: String,
+    val addonUrl: String,
+    val type: String,
+    val items: List<AddonMetaPreview>
 )
 
 class AddonCatalogRepository(context: Context) {
     private val client = AddonHttpClient()
     private val registry = AddonRegistry(context, client)
 
-    suspend fun loadHomeSections(): List<HomeCatalogSection> {
-        val addons = registry.installed()
-        val selectedCatalogs = addons.flatMap { addon ->
-            val catalogs = addon.catalogs.filter { addon.supports("catalog", it.type) }
-            val movie = catalogs.firstOrNull { it.type == "movie" && it.matchesPopular() }
-                ?: catalogs.firstOrNull { it.type == "movie" }
-            val series = catalogs.firstOrNull { it.type == "series" && it.matchesPopular() }
-                ?: catalogs.firstOrNull { it.type == "series" }
-            val trending = catalogs.firstOrNull { it.matchesTrending() } ?: movie ?: series
-            listOfNotNull(
-                movie?.let { Triple(addon, it, "Películas") },
-                series?.let { Triple(addon, it, "Series") },
-                trending?.let { Triple(addon, it, "Tendencias") }
-            )
-        }.distinctBy { (addon, catalog, section) -> addon.url + "|" + catalog.type + "|" + catalog.id + "|" + section }
+    suspend fun installedFeeds(): List<CatalogFeed> {
+        return registry.installed().flatMap { addon ->
+            addon.catalogs
+                .filter { addon.supports("catalog", it.type) }
+                .map { catalog ->
+                    CatalogFeed(addon, catalog, catalog.name + " · " + addon.name)
+                }
+        }.distinctBy { it.addon.url + "|" + it.catalog.type + "|" + it.catalog.id }
+    }
 
-        val fetched = coroutineScope {
-            selectedCatalogs.map { (addon, catalog, section) ->
+    suspend fun loadHomeSections(): List<HomeCatalogSection> {
+        val feeds = installedFeeds()
+        return coroutineScope {
+            feeds.map { feed ->
                 async {
-                    val results = runCatching {
-                        client.catalog(addon, catalog.type, catalog.id)
-                    }.getOrDefault(emptyList())
-                    Triple(section, results, addon.name)
+                    val items = runCatching { loadCatalogPage(feed, 0).items }
+                        .getOrDefault(emptyList())
+                    HomeCatalogSection(feed, items)
+                }
+            }.awaitAll().filter { it.items.isNotEmpty() }
+        }
+    }
+
+    suspend fun loadCatalogPage(
+        feed: CatalogFeed,
+        skip: Int,
+        genre: String? = null,
+        pageSize: Int = 30
+    ): CatalogPage {
+        val args = linkedMapOf<String, String>()
+        args["skip"] = skip.coerceAtLeast(0).toString()
+        val genreExtra = feed.catalog.extra.firstOrNull { it.name.equals("genre", ignoreCase = true) }
+        if (!genre.isNullOrBlank() && genreExtra != null) {
+            if (genreExtra.options.isEmpty() || genre in genreExtra.options) args["genre"] = genre
+        }
+        val results = client.catalog(feed.addon, feed.catalog.type, feed.catalog.id, args)
+        return CatalogPage(
+            items = results.take(pageSize),
+            nextSkip = skip.coerceAtLeast(0) + results.size,
+            hasMore = results.size >= pageSize
+        )
+    }
+
+    suspend fun searchAll(query: String): List<AddonSearchGroup> {
+        val term = query.trim()
+        if (term.length < 2) return emptyList()
+        val feeds = installedFeeds().filter { feed ->
+            feed.catalog.extra.any { it.name.equals("search", ignoreCase = true) }
+        }
+        val hits = coroutineScope {
+            feeds.map { feed ->
+                async {
+                    runCatching {
+                        client.catalog(
+                            feed.addon,
+                            feed.catalog.type,
+                            feed.catalog.id,
+                            mapOf("search" to term, "skip" to "0")
+                        )
+                    }.getOrDefault(emptyList()).map { it }
                 }
             }.awaitAll()
         }
-
-        return listOf("Películas", "Series", "Tendencias").mapNotNull { section ->
-            val items = fetched.asSequence()
-                .filter { it.first == section }
-                .flatMap { it.second.asSequence() }
-                .distinctBy { it.type + "|" + it.id }
-                .take(30)
-                .toList()
-            items.takeIf { it.isNotEmpty() }?.let { HomeCatalogSection(section, it) }
-        }
-    }
-
-    suspend fun searchAll(query: String): List<AddonSearchHit> {
-        val term = query.trim()
-        if (term.length < 2) return emptyList()
-        val addons = registry.installed()
-        val requests = addons.flatMap { addon ->
-            addon.catalogs
-                .filter { catalog ->
-                    catalog.extra.any { it.equals("search", ignoreCase = true) } &&
-                        addon.supports("catalog", catalog.type)
-                }
-                .map { catalog -> addon to catalog }
-        }
-
-        val hits = coroutineScope {
-            requests.map { (addon, catalog) ->
-                async {
-                    runCatching {
-                        client.catalog(addon, catalog.type, catalog.id, mapOf("search" to term))
-                            .map { AddonSearchHit(it, addon.name) }
-                    }.getOrDefault(emptyList())
-                }
-            }.awaitAll().flatten()
-        }
-
-        return hits.distinctBy { it.item.type + "|" + it.item.id }
-            .sortedWith(compareBy<AddonSearchHit> { it.item.type }.thenBy { it.item.name.lowercase() })
-            .take(100)
-    }
-
-    private fun AddonCatalog.matchesPopular(): Boolean {
-        val value = (id + " " + name).lowercase()
-        return listOf("top", "popular", "popular", "trending", "trend").any { value.contains(it) }
-    }
-
-    private fun AddonCatalog.matchesTrending(): Boolean {
-        val value = (id + " " + name).lowercase()
-        return listOf("trending", "trend", "popular").any { value.contains(it) }
+        return feeds.zip(hits).flatMap { (feed, items) ->
+            items.groupBy { it.type }.map { (type, typedItems) ->
+                AddonSearchGroup(
+                    addonName = feed.addon.name,
+                    addonUrl = feed.addon.url,
+                    type = type,
+                    items = typedItems.distinctBy { it.id }
+                )
+            }
+        }.sortedWith(compareBy<AddonSearchGroup> { it.type }.thenBy { it.addonName.lowercase() })
     }
 }
