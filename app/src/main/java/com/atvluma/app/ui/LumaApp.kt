@@ -82,63 +82,36 @@ fun LumaApp() {
 }
 
 @Composable
-private fun PhoneContent(modifier: Modifier, selected: Int, wide: Boolean = false) {
-    if (selected == 0) { CatalogHomeScreen(modifier); return }
+private fun PhoneContent(
+    modifier: Modifier,
+    selected: Int,
+    wide: Boolean = false,
+    activeFeed: CatalogFeed? = null,
+    onOpenFeed: (CatalogFeed) -> Unit = {},
+    onBackFromFeed: () -> Unit = {}
+) {
+    if (selected == 0) {
+        if (activeFeed != null) CatalogBrowseScreen(activeFeed, modifier, onBackFromFeed)
+        else CatalogHomeScreen(modifier, onOpenFeed)
+        return
+    }
     if (selected == 1) { UnifiedSearchScreen(modifier); return }
     if (selected == 3) { AddonsScreen(modifier); return }
     if (selected == 4) { SourcesScreen(modifier); return }
     LazyColumn(modifier.background(LumaBackground), contentPadding = PaddingValues(bottom = 26.dp)) {
         item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("◉", color = LumaGold, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(9.dp))
-                Text("LUMA", color = LumaGold, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 4.sp)
-                Spacer(Modifier.weight(1f))
-                Text("⌕", color = Color.White, fontSize = 25.sp, modifier = Modifier.clickable { })
-                Spacer(Modifier.width(18.dp))
-                Text("●", color = LumaGold, fontSize = 15.sp)
-            }
-        }
-        when (selected) {
-            0 -> {
-                item { HeroCard(wide) }
-                item { SectionHeader("Tendencias", "VER TODO") }
-                item { PosterRow(titles.take(4)) }
-                item { SectionHeader("Porque te puede gustar", "VER TODO") }
-                item { PosterRow(titles.drop(2)) }
-                item { SectionHeader("Recién agregados", "VER TODO") }
-                item { PosterRow(titles.reversed()) }
-            }
-            1 -> item {
-                Column(Modifier.padding(22.dp)) {
-                    Text("Explora Luma", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(18.dp))
-                    var query by remember { mutableStateOf("") }
-                    OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Películas, series, géneros...") }, singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = LumaGold, unfocusedBorderColor = Color.DarkGray, focusedTextColor = Color.White, unfocusedTextColor = Color.White))
-                    Spacer(Modifier.height(22.dp))
-                    Text("GÉNEROS", color = LumaGold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                    Spacer(Modifier.height(12.dp))
-                    listOf("Acción", "Drama", "Comedia", "Suspenso", "Ciencia ficción", "Documental").chunked(2).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
-                            row.forEach { GenreChip(it, Modifier.weight(1f)) }
-                        }
-                    }
-                }
-            }
-            2 -> item {
-                Column(Modifier.padding(22.dp)) {
-                    Text("Mi lista", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Tus títulos guardados aparecerán aquí.", color = Color.LightGray)
+            Column(Modifier.padding(22.dp)) {
+                Text(if (selected == 2) "Mi lista" else "Ajustes", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (selected == 2) "Tus títulos guardados aparecerán aquí."
+                    else "Preferencias y configuración de ATV Luma.",
+                    color = Color.LightGray
+                )
+                if (selected == 2) {
                     Spacer(Modifier.height(24.dp))
-                    PosterRow(titles.take(3))
-                }
-            }
-            else -> item {
-                Column(Modifier.padding(22.dp)) {
-                    Text("Ajustes", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text("Todavía no tienes títulos guardados.", color = Color.Gray)
+                } else {
                     Spacer(Modifier.height(24.dp))
                     listOf("Cuenta", "Preferencias de reproducción", "Idioma", "Subtítulos", "Acerca de Luma", "Versión 0.1.0").forEach {
                         Text(it, color = Color.White, modifier = Modifier.fillMaxWidth().padding(vertical = 17.dp))
@@ -147,33 +120,6 @@ private fun PhoneContent(modifier: Modifier, selected: Int, wide: Boolean = fals
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun HeroCard(wide: Boolean) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(if (wide) 340.dp else 310.dp)
-        .clip(RoundedCornerShape(22.dp))
-        .background(Brush.linearGradient(listOf(Color(0xFF34464A), Color(0xFF20242A), Color(0xFF101115))))) {
-        Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.78f).padding(22.dp)) {
-            Text("LUMA ORIGINAL", color = LumaGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-            Spacer(Modifier.height(12.dp))
-            Text("Más historias.\nMás emoción.", color = Color.White, fontSize = if (wide) 35.sp else 29.sp, lineHeight = 35.sp, fontWeight = FontWeight.ExtraBold)
-            Spacer(Modifier.height(10.dp))
-            Text("Descubre un universo de películas y series.", color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp)
-            Spacer(Modifier.height(20.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = {}, colors = ButtonDefaults.buttonColors(containerColor = LumaGold, contentColor = Color.Black), shape = RoundedCornerShape(9.dp)) {
-                    Text("▶  Explorar", fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.width(10.dp))
-                OutlinedButton(onClick = {}, border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)), shape = RoundedCornerShape(9.dp)) {
-                    Text("+ Mi lista", color = Color.White)
-                }
-            }
-        }
-        Text("DESTACADO", color = Color.White.copy(alpha = 0.6f), fontSize = 9.sp, letterSpacing = 2.sp,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp))
     }
 }
 
@@ -215,7 +161,13 @@ private fun GenreChip(label: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TvContent(\n    selected: Int,\n    onSelect: (Int) -> Unit,\n    activeFeed: CatalogFeed?,\n    onOpenFeed: (CatalogFeed) -> Unit,\n    onBackFromFeed: () -> Unit\n) {
+private fun TvContent(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    activeFeed: CatalogFeed?,
+    onOpenFeed: (CatalogFeed) -> Unit,
+    onBackFromFeed: () -> Unit
+) {
     Row(Modifier.fillMaxSize().background(LumaBackground)) {
         Column(
             Modifier.width(205.dp).fillMaxHeight().background(Color(0xFF101115)).padding(horizontal = 18.dp, vertical = 28.dp)
@@ -240,16 +192,25 @@ private fun TvContent(\n    selected: Int,\n    onSelect: (Int) -> Unit,\n    ac
         }
         Box(Modifier.weight(1f).fillMaxHeight()) {
             when (selected) {
-                0 -> {\n                    if (activeFeed != null) CatalogBrowseScreen(activeFeed, Modifier.fillMaxSize(), onBackFromFeed)\n                    else CatalogHomeScreen(Modifier.fillMaxSize(), onOpenFeed)\n                }
+                0 -> {
+                    if (activeFeed != null) CatalogBrowseScreen(activeFeed, Modifier.fillMaxSize(), onBackFromFeed)
+                    else CatalogHomeScreen(Modifier.fillMaxSize(), onOpenFeed)
+                }
                 1 -> UnifiedSearchScreen(Modifier.fillMaxSize())
                 3 -> AddonsScreen(Modifier.fillMaxSize())
                 4 -> SourcesScreen(Modifier.fillMaxSize())
-                else -> LazyColumn(
-                    Modifier.fillMaxSize().background(LumaBackground),
-                    contentPadding = PaddingValues(start = 34.dp, end = 34.dp, top = 30.dp, bottom = 30.dp)
-                ) {
-                    item { Text(destinations[selected], color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold) }
-                    item { Spacer(Modifier.height(20.dp)); TvPosterRow(titles) }
+                2 -> Column(Modifier.fillMaxSize().padding(32.dp)) {
+                    Text("Mi lista", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(12.dp))
+                    Text("Tus títulos guardados aparecerán aquí.", color = Color.LightGray)
+                }
+                else -> Column(Modifier.fillMaxSize().padding(32.dp)) {
+                    Text("Ajustes", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(20.dp))
+                    listOf("Cuenta", "Preferencias de reproducción", "Idioma", "Subtítulos", "Acerca de Luma", "Versión 0.1.0").forEach {
+                        Text(it, color = Color.White, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp))
+                        HorizontalDivider(color = Color(0xFF292B30))
+                    }
                 }
             }
         }
