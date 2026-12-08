@@ -14,7 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 data class AddonResource(val name: String, val types: List<String> = emptyList(), val idPrefixes: List<String> = emptyList())
-data class AddonCatalog(val type: String, val id: String, val name: String, val extra: List<String> = emptyList())
+data class AddonExtra(val name: String, val options: List<String> = emptyList(), val isRequired: Boolean = false)
+data class AddonCatalog(val type: String, val id: String, val name: String, val extra: List<AddonExtra> = emptyList())
 data class AddonManifest(
     val id: String, val name: String, val description: String, val version: String, val url: String,
     val resources: List<AddonResource>, val types: List<String>, val catalogs: List<AddonCatalog>, val idPrefixes: List<String>
@@ -28,7 +29,7 @@ data class AddonManifest(
 }
 data class AddonMetaPreview(
     val id: String, val type: String, val name: String, val poster: String?, val background: String?,
-    val description: String?, val releaseInfo: String?, val imdbRating: String?
+    val description: String?, val releaseInfo: String?, val imdbRating: String?, val genres: List<String> = emptyList()
 )
 data class AddonMeta(val item: AddonMetaPreview, val videos: List<AddonVideo>)
 data class AddonVideo(val id: String, val title: String, val season: Int?, val episode: Int?, val released: String?)
@@ -172,7 +173,7 @@ class AddonHttpClient(
             val type = item.optString("type")
             val catalogId = item.optString("id")
             if (type.isBlank() || catalogId.isBlank()) null else AddonCatalog(
-                type, catalogId, item.optString("name", catalogId), item.optJSONArray("extra").stringList("name")
+                type, catalogId, item.optString("name", catalogId), item.optJSONArray("extra").extraList()
             )
         }
         return AddonManifest(
@@ -181,9 +182,13 @@ class AddonHttpClient(
         )
     }
 
-    private fun JSONArray?.stringList(key: String): List<String> {
+    private fun JSONArray?.extraList(): List<AddonExtra> {
         if (this == null) return emptyList()
-        return (0 until length()).mapNotNull { optJSONObject(it)?.optString(key)?.takeIf { value -> value.isNotBlank() } }
+        return (0 until length()).mapNotNull { index ->
+            val item = optJSONObject(index) ?: return@mapNotNull null
+            val name = item.optString("name")
+            if (name.isBlank()) null else AddonExtra(name, item.optStringArray("options"), item.optBoolean("isRequired"))
+        }
     }
 
     private fun JSONObject.optStringArray(key: String): List<String> {
@@ -208,7 +213,8 @@ class AddonHttpClient(
             item.optString("background").takeIf { it.isNotBlank() },
             item.optString("description").takeIf { it.isNotBlank() },
             item.optString("releaseInfo").takeIf { it.isNotBlank() },
-            item.optString("imdbRating").takeIf { it.isNotBlank() }
+            item.optString("imdbRating").takeIf { it.isNotBlank() },
+            item.optStringArray("genres")
         )
     }
 }
