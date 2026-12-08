@@ -244,7 +244,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
-                    Key.MediaPlayPause, Key.Space, Key.Enter, Key.DirectionCenter -> { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play(); true }
+                    Key.MediaPlayPause, Key.Enter, Key.DirectionCenter -> { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play(); true }
                     Key.MediaPlay -> { exoPlayer.play(); true }
                     Key.MediaPause -> { exoPlayer.pause(); true }
                     Key.DirectionLeft -> { exoPlayer.seekTo(max(0L, exoPlayer.currentPosition - 10_000L)); true }
