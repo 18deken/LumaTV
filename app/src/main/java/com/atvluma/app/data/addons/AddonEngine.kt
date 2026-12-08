@@ -59,7 +59,7 @@ object AddonUrlParser {
 
     fun addonBaseUrl(manifestUrl: String): HttpUrl {
         val url = manifestUrl.toHttpUrl()
-        return url.newBuilder().encodedPath(url.encodedPath.removeSuffix("manifest.json")).query(null).fragment(null).build()
+        return url.newBuilder().encodedPath(url.encodedPath.removeSuffix("manifest.json")).fragment(null).build()
     }
 }
 
@@ -127,15 +127,16 @@ class AddonHttpClient(
         }
 
     private fun resourceUrl(addon: AddonManifest, resource: String, type: String, id: String, extra: Map<String, String> = emptyMap()): String {
-        val base = AddonUrlParser.addonBaseUrl(addon.url).toString().trimEnd('/')
-        val path = base + "/" + resource + "/" + encodePath(type) + "/" + encodePath(id)
-        if (extra.isEmpty()) return path + ".json"
-        val extraPath = extra.entries.joinToString("&") { encodeQuery(it.key) + "=" + encodeQuery(it.value) }
-        return path + "/" + extraPath + ".json"
+        val base = AddonUrlParser.addonBaseUrl(addon.url)
+        val path = base.encodedPath.trimEnd('/') + "/" + resource + "/" + encodePath(type) + "/" + encodePath(id)
+        val extraPath = if (extra.isEmpty()) "" else "/" + extra.entries.joinToString("&") {
+            encodeQuery(it.key) + "=" + encodeQuery(it.value)
+        }
+        return base.newBuilder().encodedPath(path + extraPath + ".json").build().toString()
     }
 
     private fun encodePath(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
-    private fun encodeQuery(value: String): String = URLEncoder.encode(value, "UTF-8")
+    private fun encodeQuery(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
     private fun getJson(url: String): JSONObject {
         val request = Request.Builder().url(url).header("Accept", "application/json").get().build()
