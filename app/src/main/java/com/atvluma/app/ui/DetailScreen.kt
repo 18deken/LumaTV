@@ -27,12 +27,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 import java.util.Locale
 
+data class NextEpisodePlayback(val id: String, val title: String, val season: Int?, val episode: Int?)
+
 data class PlaybackRequest(
     val streamUrl: String, val title: String, val mediaType: String, val mediaId: String,
     val poster: String?, val backdrop: String?, val episodeId: String? = null,
     val season: Int? = null, val episode: Int? = null, val requestHeaders: Map<String, String> = emptyMap(),
     val nextEpisodeId: String? = null, val nextEpisodeTitle: String? = null,
-    val resumePositionMs: Long = 0L
+    val resumePositionMs: Long = 0L,
+    val nextEpisodes: List<NextEpisodePlayback> = emptyList()
 )
 
 @Composable
@@ -201,7 +204,26 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
                             StreamRow(stream) {
                                 val url = stream.url
                                 if (!url.isNullOrBlank()) {
-                                    onOpenPlayer(PlaybackRequest(url, streamEpisode?.title ?: meta.title, meta.type, meta.id, meta.poster, meta.backdrop, streamEpisode?.id?.takeIf { it != meta.id }, streamEpisode?.season, streamEpisode?.episode, streamRequestHeaders(stream.behaviorHints), nextEpisode?.id, nextEpisode?.title))
+                                    onOpenPlayer(PlaybackRequest(
+                                        streamUrl = url,
+                                        title = streamEpisode?.title ?: meta.title,
+                                        mediaType = meta.type,
+                                        mediaId = meta.id,
+                                        poster = meta.poster,
+                                        backdrop = meta.backdrop,
+                                        episodeId = streamEpisode?.id?.takeIf { it != meta.id },
+                                        season = streamEpisode?.season,
+                                        episode = streamEpisode?.episode,
+                                        requestHeaders = streamRequestHeaders(stream.behaviorHints),
+                                        nextEpisodeId = nextEpisode?.id,
+                                        nextEpisodeTitle = nextEpisode?.title,
+                                        nextEpisodes = streamEpisode?.let { current ->
+                                            val index = orderedEpisodes.indexOfFirst { it.id == current.id }
+                                            if (index >= 0) orderedEpisodes.drop(index + 1).map {
+                                                NextEpisodePlayback(it.id, it.title, it.season, it.episode)
+                                            } else emptyList()
+                                        }.orEmpty()
+                                    ))
                                     streamEpisode = null
                                 }
                             }
