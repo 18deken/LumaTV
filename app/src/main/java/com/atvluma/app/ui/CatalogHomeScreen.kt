@@ -43,6 +43,7 @@ import com.atvluma.app.ui.theme.LumaGold
 import com.atvluma.app.data.library.LibraryDatabase
 import com.atvluma.app.data.library.LibraryEntry
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 @Composable
 fun CatalogHomeScreen(
