@@ -85,29 +85,33 @@ class AddonCatalogRepository(context: Context) {
         val feeds = installedFeeds().filter { feed ->
             feed.catalog.extra.any { it.name.equals("search", ignoreCase = true) }
         }
-        val hits = coroutineScope {
+        val resultsByFeed = coroutineScope {
             feeds.map { feed ->
                 async {
-                    runCatching {
+                    val items = runCatching {
                         client.catalog(
                             feed.addon,
                             feed.catalog.type,
                             feed.catalog.id,
                             mapOf("search" to term, "skip" to "0")
                         )
-                    }.getOrDefault(emptyList()).map { it }
+                    }.getOrDefault(emptyList())
+                    feed to items
                 }
             }.awaitAll()
         }
-        return feeds.zip(hits).flatMap { (feed, items) ->
-            items.groupBy { it.type }.map { (type, typedItems) ->
-                AddonSearchGroup(
-                    addonName = feed.addon.name,
-                    addonUrl = feed.addon.url,
-                    type = type,
-                    items = typedItems.distinctBy { it.id }
-                )
-            }
+        val allResults = resultsByFeed.flatMap { (feed, items) ->
+            items.map { feed to it }
+        }
+        return allResults.groupBy { (feed, item) ->
+            Triple(feed.addon.url, feed.addon.name, item.type)
+        }.map { (key, matches) ->
+            AddonSearchGroup(
+                addonName = key.second,
+                addonUrl = key.first,
+                type = key.third,
+                items = matches.map { it.second }.distinctBy { it.id }
+            )
         }.sortedWith(compareBy<AddonSearchGroup> { it.type }.thenBy { it.addonName.lowercase() })
     }
 }
