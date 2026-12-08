@@ -140,6 +140,14 @@ class AddonCatalogRepository(context: Context) {
     suspend fun searchAll(query: String): List<AddonSearchGroup> {
         val term = query.trim()
         if (term.length < 2) return emptyList()
+        val searchCacheKey = "search|$term"
+        readCache(searchCacheKey)?.optJSONArray("groups")?.let { groups ->
+            return (0 until groups.length()).mapNotNull { index ->
+                val group = groups.optJSONObject(index) ?: return@mapNotNull null
+                AddonSearchGroup(group.optString("addonName"), group.optString("addonUrl"), group.optString("type"),
+                    decodeMetas(group.optJSONArray("items")))
+            }
+        }
         val feeds = installedFeeds().filter { feed ->
             feed.catalog.extra.any { it.name.equals("search", ignoreCase = true) }
         }
