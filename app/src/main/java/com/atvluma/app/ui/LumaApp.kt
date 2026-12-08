@@ -256,16 +256,5 @@ private fun TvPosterRow(items: List<LumaTitle>) {
 
 @Composable
 private fun PlayerRouteScreen(request: PlaybackRequest, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Color(0xFF090A0D)).padding(24.dp), verticalArrangement = Arrangement.Center) {
-        Text("LUMA PLAYER", color = LumaGold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-        Spacer(Modifier.height(14.dp))
-        Text(request.title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text("Fuente seleccionada · ${request.mediaType}", color = Color.LightGray, fontSize = 12.sp)
-        Spacer(Modifier.height(14.dp))
-        Text("La solicitud de reproducción está preparada para Media3.", color = Color.White)
-        Spacer(Modifier.height(8.dp))
-        Text(request.streamUrl, color = Color.Gray, fontSize = 10.sp)
-        Spacer(Modifier.height(20.dp))
-        Button(onClick = onBack, colors = ButtonDefaults.buttonColors(containerColor = LumaGold, contentColor = Color.Black)) { Text("Volver al detalle") }
-    }
+    AdvancedPlayerScreen(request, onBack)
 }

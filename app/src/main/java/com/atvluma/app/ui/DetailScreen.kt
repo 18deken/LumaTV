@@ -28,7 +28,7 @@ import java.util.Locale
 data class PlaybackRequest(
     val streamUrl: String, val title: String, val mediaType: String, val mediaId: String,
     val poster: String?, val backdrop: String?, val episodeId: String? = null,
-    val season: Int? = null, val episode: Int? = null
+    val season: Int? = null, val episode: Int? = null, val requestHeaders: Map<String, String> = emptyMap()
 )
 
 @Composable
@@ -180,7 +180,7 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
                             StreamRow(stream) {
                                 val url = stream.url
                                 if (!url.isNullOrBlank()) {
-                                    onOpenPlayer(PlaybackRequest(url, streamEpisode?.title ?: meta.title, meta.type, meta.id, meta.poster, meta.backdrop, streamEpisode?.id?.takeIf { it != meta.id }, streamEpisode?.season, streamEpisode?.episode))
+                                    onOpenPlayer(PlaybackRequest(url, streamEpisode?.title ?: meta.title, meta.type, meta.id, meta.poster, meta.backdrop, streamEpisode?.id?.takeIf { it != meta.id }, streamEpisode?.season, streamEpisode?.episode, streamRequestHeaders(stream.behaviorHints)))
                                     streamEpisode = null
                                 }
                             }
@@ -227,4 +227,26 @@ private fun streamResolution(stream: StreamOption): String? {
         Regex("""\b480P\b""").containsMatchIn(text) -> "480p"
         else -> null
     }
+}
+
+
+private fun streamRequestHeaders(hints: org.json.JSONObject): Map<String, String> {
+    val result = linkedMapOf<String, String>()
+    fun collect(source: org.json.JSONObject?) {
+        if (source == null) return
+        val keys = source.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val value = source.opt(key)
+            if (value is String && value.isNotBlank() &&
+                (key.equals("User-Agent", true) || key.equals("Referer", true) || key.equals("Origin", true) || key.equals("Cookie", true))) {
+                result[key] = value
+            }
+        }
+    }
+    collect(hints.optJSONObject("proxyHeaders"))
+    val proxy = hints.optJSONObject("proxyHeaders")
+    collect(proxy?.optJSONObject("request"))
+    collect(proxy?.optJSONObject("headers"))
+    return result
 }

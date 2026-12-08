@@ -1,0 +1,439 @@
+package com.atvluma.app.ui
+
+import android.app.Activity
+import android.app.PictureInPictureParams
+import android.content.pm.ActivityInfo
+import android.net.Uri
+import android.os.Build
+import android.util.Rational
+import android.util.TypedValue
+import android.view.WindowManager
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import com.atvluma.app.data.addons.AddonSubtitleRepository
+import com.atvluma.app.data.addons.ExternalSubtitle
+import com.atvluma.app.ui.theme.LumaGold
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import java.io.File
+import java.util.Locale
+import kotlin.math.max
+
+object PlaybackSession {
+    @Volatile var player: ExoPlayer? = null
+    @Volatile var isInPictureInPicture: Boolean = false
+    @Volatile var isPlaying: Boolean = false
+}
+
+private data class PlayerTrackChoice(
+    val label: String,
+    val group: Tracks.Group,
+    val trackIndex: Int
+)
+
+@OptIn(UnstableApi::class)
+@Composable
+fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val activity = context as? Activity
+    val subtitleRepository = remember(context) { AddonSubtitleRepository(context) }
+    val exoPlayer = remember(request.streamUrl, request.requestHeaders) {
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(30_000)
+            .setDefaultRequestProperties(request.requestHeaders)
+        val dataSourceFactory = DefaultDataSource.Factory(context, httpFactory)
+        val mediaSourceFactory = DefaultMediaSourceFactory(context)
+            .setDataSourceFactory(dataSourceFactory)
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .build()
+            .apply {
+                playWhenReady = true
+                setMediaItem(MediaItem.fromUri(request.streamUrl))
+                prepare()
+            }
+    }
+    var playing by remember { mutableStateOf(true) }
+    var buffering by remember { mutableStateOf(true) }
+    var position by remember { mutableLongStateOf(0L) }
+    var duration by remember { mutableLongStateOf(0L) }
+    var speed by remember { mutableFloatStateOf(1f) }
+    var aspectMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+    var aspectLabel by remember { mutableStateOf("Ajustar") }
+    var audioMenu by remember { mutableStateOf(false) }
+    var subtitleMenu by remember { mutableStateOf(false) }
+    var speedMenu by remember { mutableStateOf(false) }
+    var settingsMenu by remember { mutableStateOf(false) }
+    var subtitleSize by remember { mutableFloatStateOf(22f) }
+    var subtitleOffsetSeconds by remember { mutableIntStateOf(0) }
+    var tracks by remember { mutableStateOf(Tracks.EMPTY) }
+    var externalSubtitles by remember { mutableStateOf<List<ExternalSubtitle>>(emptyList()) }
+    var selectedExternalSubtitle by remember { mutableStateOf<ExternalSubtitle?>(null) }
+    var pendingEmbeddedSubtitleLabel by remember { mutableStateOf<String?>(null) }
+    var subtitleLoading by remember { mutableStateOf(true) }
+    var subtitleError by remember { mutableStateOf<String?>(null) }
+    var playerError by remember { mutableStateOf<String?>(null) }
+    var scrubbing by remember { mutableStateOf(false) }
+    var scrubPosition by remember { mutableFloatStateOf(0f) }
+    var isPip by remember { mutableStateOf(false) }
+    var externalSubtitleApplied by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    val originalOrientation = remember(activity) { activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    val originalSystemUi = remember(activity) { activity?.window?.decorView?.systemUiVisibility ?: 0 }
+
+    BackHandler(enabled = true) { onBack() }
+
+    DisposableEffect(exoPlayer, activity) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playing = isPlaying
+                PlaybackSession.isPlaying = isPlaying
+            }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                buffering = playbackState == Player.STATE_BUFFERING
+                if (playbackState == Player.STATE_READY) {
+                    duration = exoPlayer.duration.coerceAtLeast(0L)
+                    buffering = false
+                }
+            }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                playerError = error.message ?: "No se pudo reproducir esta fuente."
+            }
+            override fun onTracksChanged(currentTracks: Tracks) { tracks = currentTracks }
+        }
+        exoPlayer.addListener(listener)
+        PlaybackSession.player = exoPlayer
+        PlaybackSession.isPlaying = exoPlayer.isPlaying
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        activity?.window?.let { window ->
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            WindowInsetsControllerCompat(window, window.decorView).hide(
+                WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars()
+            )
+            WindowInsetsControllerCompat(window, window.decorView).systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        onDispose {
+            exoPlayer.removeListener(listener)
+            if (PlaybackSession.player === exoPlayer) {
+                PlaybackSession.player = null
+                PlaybackSession.isPlaying = false
+            }
+            exoPlayer.release()
+            activity?.requestedOrientation = originalOrientation
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            activity?.window?.decorView?.systemUiVisibility = originalSystemUi
+            activity?.let { WindowCompat.setDecorFitsSystemWindows(it.window, true) }
+            PlaybackSession.isInPictureInPicture = false
+        }
+    }
+
+    LaunchedEffect(exoPlayer) {
+        while (isActive) {
+            if (!scrubbing) position = exoPlayer.currentPosition.coerceAtLeast(0L)
+            duration = exoPlayer.duration.takeIf { it > 0L } ?: 0L
+            playing = exoPlayer.isPlaying
+            isPip = PlaybackSession.isInPictureInPicture
+            delay(400)
+        }
+    }
+
+    LaunchedEffect(request.mediaType, request.episodeId, request.mediaId) {
+        subtitleLoading = true
+        subtitleError = null
+        externalSubtitles = runCatching {
+            subtitleRepository.load(request.mediaType, request.episodeId ?: request.mediaId)
+        }.onFailure { subtitleError = it.message }.getOrDefault(emptyList())
+        subtitleLoading = false
+    }
+
+    LaunchedEffect(selectedExternalSubtitle, subtitleOffsetSeconds) {
+        val selected = selectedExternalSubtitle
+        if (selected == null) {
+            if (externalSubtitleApplied) {
+                val wasPlaying = exoPlayer.isPlaying
+                val resumeAt = exoPlayer.currentPosition
+                exoPlayer.setMediaItem(MediaItem.fromUri(request.streamUrl))
+                exoPlayer.prepare()
+                exoPlayer.seekTo(resumeAt)
+                exoPlayer.playWhenReady = wasPlaying
+                externalSubtitleApplied = false
+            }
+            return@LaunchedEffect
+        }
+        val wasPlaying = exoPlayer.isPlaying
+        val resumeAt = exoPlayer.currentPosition
+        runCatching {
+            val original = subtitleRepository.download(selected)
+            val shifted = shiftSubtitleTimestamps(original, subtitleOffsetSeconds * 1000)
+            val extension = if (selected.mimeType == "text/vtt") "vtt" else "srt"
+            val file = File(context.cacheDir, "luma-subtitle-${selected.hashCode()}-$subtitleOffsetSeconds.$extension")
+            file.writeText(shifted, Charsets.UTF_8)
+            val subtitleConfig = MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(file))
+                .setMimeType(selected.mimeType)
+                .setLanguage(selected.language ?: "und")
+                .setLabel(selected.label ?: selected.language ?: "Subtítulo")
+                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                .build()
+            val item = MediaItem.Builder().setUri(request.streamUrl)
+                .setSubtitleConfigurations(listOf(subtitleConfig)).build()
+            exoPlayer.setMediaItem(item)
+            exoPlayer.prepare()
+            exoPlayer.seekTo(resumeAt)
+            exoPlayer.playWhenReady = wasPlaying
+            externalSubtitleApplied = true
+        }.onFailure { subtitleError = it.message ?: "No se pudo cargar el subtítulo." }
+    }
+
+    LaunchedEffect(tracks, pendingEmbeddedSubtitleLabel) {
+        val label = pendingEmbeddedSubtitleLabel ?: return@LaunchedEffect
+        val choice = trackChoices(tracks, C.TRACK_TYPE_TEXT).firstOrNull { it.label == label }
+        if (choice != null) {
+            selectTrack(exoPlayer, choice, C.TRACK_TYPE_TEXT)
+            pendingEmbeddedSubtitleLabel = null
+        }
+    }
+
+    val audioChoices = remember(tracks) { trackChoices(tracks, C.TRACK_TYPE_AUDIO) }
+    val textChoices = remember(tracks) { trackChoices(tracks, C.TRACK_TYPE_TEXT) }
+
+    Box(
+        Modifier.fillMaxSize().background(Color.Black)
+            .focusRequester(focusRequester).focusable()
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.MediaPlayPause, Key.Enter, Key.DirectionCenter -> { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play(); true }
+                    Key.MediaPlay -> { exoPlayer.play(); true }
+                    Key.MediaPause -> { exoPlayer.pause(); true }
+                    Key.DirectionLeft -> { exoPlayer.seekTo(max(0L, exoPlayer.currentPosition - 10_000L)); true }
+                    Key.DirectionRight -> { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L); true }
+                    Key.Back, Key.Escape -> { onBack(); true }
+                    else -> false
+                }
+            }
+    ) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { viewContext ->
+                PlayerView(viewContext).apply {
+                    useController = false
+                    player = exoPlayer
+                    resizeMode = aspectMode
+                    keepScreenOn = true
+                }
+            },
+            update = { view ->
+                view.player = exoPlayer
+                view.resizeMode = aspectMode
+                view.subtitleView?.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, subtitleSize)
+            }
+        )
+
+        if (!isPip && !PlaybackSession.isInPictureInPicture) {
+            Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .20f))) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Volver", tint = Color.White) }
+                    Column(Modifier.weight(1f)) {
+                        Text(request.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(request.mediaType.uppercase(Locale.ROOT), color = LumaGold, fontSize = 10.sp)
+                    }
+                    IconButton(onClick = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            val params = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) params.setAutoEnterEnabled(true)
+                            activity?.enterPictureInPictureMode(params.build())
+                        }
+                    }) { Icon(Icons.Default.PictureInPictureAlt, "Picture in picture", tint = Color.White) }
+                    Box {
+                        IconButton(onClick = { settingsMenu = true }) { Icon(Icons.Default.Settings, "Ajustes", tint = Color.White) }
+                        DropdownMenu(settingsMenu, { settingsMenu = false }) {
+                            DropdownMenuItem(text = { Text("Ajustar") }, onClick = { aspectMode = AspectRatioFrameLayout.RESIZE_MODE_FIT; aspectLabel = "Ajustar"; settingsMenu = false })
+                            DropdownMenuItem(text = { Text("Rellenar") }, onClick = { aspectMode = AspectRatioFrameLayout.RESIZE_MODE_FILL; aspectLabel = "Rellenar"; settingsMenu = false })
+                            DropdownMenuItem(text = { Text("Zoom") }, onClick = { aspectMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM; aspectLabel = "Zoom"; settingsMenu = false })
+                        }
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                if (buffering) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally), color = LumaGold)
+                playerError?.let { Text(it, color = Color(0xFFFFB4A9), modifier = Modifier.padding(16.dp)) }
+                Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = .72f)).padding(horizontal = 18.dp, vertical = 12.dp)) {
+                    Slider(
+                        value = (if (scrubbing) scrubPosition else position.toFloat()).coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),
+                        onValueChange = { scrubbing = true; scrubPosition = it },
+                        onValueChangeFinished = { exoPlayer.seekTo(scrubPosition.toLong()); position = scrubPosition.toLong(); scrubbing = false },
+                        valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+                        colors = SliderDefaults.colors(thumbColor = LumaGold, activeTrackColor = LumaGold)
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(formatTime(if (scrubbing) scrubPosition.toLong() else position), color = Color.White, fontSize = 11.sp)
+                        Text("-${formatTime((duration - if (scrubbing) scrubPosition.toLong() else position).coerceAtLeast(0L))}", color = Color.White, fontSize = 11.sp)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { exoPlayer.seekTo(max(0L, exoPlayer.currentPosition - 10_000L)) }) { Icon(Icons.Default.Replay10, "Retroceder 10 segundos", tint = Color.White) }
+                        IconButton(onClick = { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play() }) {
+                            Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, "Play/Pause", tint = LumaGold, modifier = Modifier.size(38.dp))
+                        }
+                        IconButton(onClick = { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L) }) { Icon(Icons.Default.Forward10, "Adelantar 10 segundos", tint = Color.White) }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                        Box {
+                            TextButton(onClick = { audioMenu = true }) { Text("Audio", color = Color.White) }
+                            DropdownMenu(audioMenu, { audioMenu = false }) {
+                                if (audioChoices.isEmpty()) DropdownMenuItem(text = { Text("Sin pistas alternativas") }, onClick = { audioMenu = false })
+                                audioChoices.forEach { choice ->
+                                    DropdownMenuItem(text = { Text(choice.label) }, onClick = { selectTrack(exoPlayer, choice, C.TRACK_TYPE_AUDIO); audioMenu = false })
+                                }
+                            }
+                        }
+                        Box {
+                            TextButton(onClick = { subtitleMenu = true }) { Text("Subtítulos", color = Color.White) }
+                            DropdownMenu(subtitleMenu, { subtitleMenu = false }) {
+                                DropdownMenuItem(text = { Text("Desactivados") }, onClick = {
+                                    pendingEmbeddedSubtitleLabel = null
+                                    selectedExternalSubtitle = null
+                                    exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
+                                        .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+                                    subtitleMenu = false
+                                })
+                                textChoices.forEach { choice ->
+                                    DropdownMenuItem(text = { Text("Integrado · ${choice.label}") }, onClick = {
+                                        if (externalSubtitleApplied) pendingEmbeddedSubtitleLabel = choice.label
+                                        else selectTrack(exoPlayer, choice, C.TRACK_TYPE_TEXT)
+                                        selectedExternalSubtitle = null
+                                        subtitleMenu = false
+                                    })
+                                }
+                                if (externalSubtitles.isNotEmpty()) Divider()
+                                externalSubtitles.forEach { subtitle ->
+                                    DropdownMenuItem(text = { Text("Externo · ${subtitle.label}") }, onClick = {
+                                        pendingEmbeddedSubtitleLabel = null
+                                        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()
+                                        selectedExternalSubtitle = subtitle
+                                        subtitleMenu = false
+                                    })
+                                }
+                                if (subtitleLoading) DropdownMenuItem(text = { Text("Buscando subtítulos...") }, onClick = { subtitleMenu = false })
+                                if (!subtitleError.isNullOrBlank()) DropdownMenuItem(text = { Text("Error: $subtitleError") }, onClick = { subtitleMenu = false })
+                            }
+                        }
+                        Box {
+                            TextButton(onClick = { speedMenu = true }) { Text("${speed}x", color = Color.White) }
+                            DropdownMenu(speedMenu, { speedMenu = false }) {
+                                listOf(.5f, .75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { value ->
+                                    DropdownMenuItem(text = { Text("${value}x") }, onClick = {
+                                        speed = value
+                                        exoPlayer.setPlaybackSpeed(value)
+                                        speedMenu = false
+                                    })
+                                }
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(aspectLabel, color = Color.LightGray, fontSize = 10.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Subtítulos", color = Color.LightGray, fontSize = 10.sp)
+                            TextButton(onClick = { subtitleOffsetSeconds = (subtitleOffsetSeconds - 1).coerceAtLeast(-30) }) { Text("−", color = Color.White) }
+                            Text("${subtitleOffsetSeconds}s", color = LumaGold, fontSize = 11.sp)
+                            TextButton(onClick = { subtitleOffsetSeconds = (subtitleOffsetSeconds + 1).coerceAtMost(30) }) { Text("+", color = Color.White) }
+                            TextButton(onClick = { subtitleSize = (subtitleSize - 2f).coerceAtLeast(14f) }) { Text("A−", color = Color.White) }
+                            TextButton(onClick = { subtitleSize = (subtitleSize + 2f).coerceAtMost(40f) }) { Text("A+", color = Color.White) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
+}
+
+private fun trackChoices(tracks: Tracks, type: Int): List<PlayerTrackChoice> =
+    tracks.groups.flatMap { group ->
+        if (group.type != type) emptyList()
+        else (0 until group.length).filter { group.isTrackSupported(it) }.map { index ->
+            val format = group.getTrackFormat(index)
+            val language = format.language?.takeIf { it.isNotBlank() && it != "und" }
+            val label = format.label?.takeIf { it.isNotBlank() } ?: language ?: format.sampleMimeType ?: "Pista ${index + 1}"
+            PlayerTrackChoice(label, group, index)
+        }
+    }
+
+private fun selectTrack(exoPlayer: ExoPlayer, choice: PlayerTrackChoice, type: Int) {
+    exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
+        .setTrackTypeDisabled(type, false)
+        .setOverrideForType(TrackSelectionOverride(choice.group.mediaTrackGroup, listOf(choice.trackIndex)))
+        .build()
+}
+
+private fun formatTime(ms: Long): String {
+    val totalSeconds = ms.coerceAtLeast(0L) / 1000L
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds)
+    else "%02d:%02d".format(minutes, seconds)
+}
+
+private fun shiftSubtitleTimestamps(source: String, offsetMs: Int): String {
+    if (offsetMs == 0) return source
+    val pattern = Regex("""(?<!\\d)(?:(\\d{2}):)?(\\d{2}):(\\d{2})([,.])(\\d{3})(?!\\d)""")
+    return pattern.replace(source) { match ->
+        val hours = match.groupValues[1].takeIf { it.isNotEmpty() }?.toLong() ?: 0L
+        val minutes = match.groupValues[2].toLong()
+        val seconds = match.groupValues[3].toLong()
+        val millis = match.groupValues[5].toLong()
+        val total = (hours * 3_600_000L + minutes * 60_000L + seconds * 1_000L + millis + offsetMs).coerceAtLeast(0L)
+        val h = total / 3_600_000L
+        val m = (total % 3_600_000L) / 60_000L
+        val s = (total % 60_000L) / 1_000L
+        val ms = total % 1_000L
+        if (match.groupValues[1].isNotEmpty() || h > 0) "%02d:%02d:%02d%s%03d".format(h, m, s, match.groupValues[4], ms)
+        else "%02d:%02d%s%03d".format(m, s, match.groupValues[4], ms)
+    }
+}
