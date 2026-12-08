@@ -31,7 +31,8 @@ data class PlaybackRequest(
     val streamUrl: String, val title: String, val mediaType: String, val mediaId: String,
     val poster: String?, val backdrop: String?, val episodeId: String? = null,
     val season: Int? = null, val episode: Int? = null, val requestHeaders: Map<String, String> = emptyMap(),
-    val nextEpisodeId: String? = null, val nextEpisodeTitle: String? = null
+    val nextEpisodeId: String? = null, val nextEpisodeTitle: String? = null,
+    val resumePositionMs: Long = 0L
 )
 
 @Composable
