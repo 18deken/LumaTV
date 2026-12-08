@@ -8,11 +8,13 @@ Kotlin, Jetpack Compose, Material 3, AndroidX Media3, Room, DataStore, OkHttp, C
 ## Addon support
 The app includes an independent Stremio-compatible HTTP(S) addon engine:
 - Install and uninstall addons using their manifest URL.
-- Validate addon manifests and read resources, types, ID prefixes and catalogs.
+- Validate addon manifests and read resources, types, ID prefixes, catalogs and extra options.
 - Query catalog, metadata, streams and subtitles endpoints.
-- Cinemeta is registered by default.
-- Home aggregates movie, series and trending/popular catalogs from installed addons.
-- Unified search queries installed addons that declare the `search` catalog extra, in parallel.
+- Home discovers every catalog exposed by installed addons and renders dynamic horizontal carousels.
+- Featured hero and poster cards display available background/poster art, title, release year and rating.
+- Full catalog browser supports skip pagination and manifest-declared genre filtering.
+- Unified search debounces input, queries addon catalogs declaring search in parallel, and groups results by type and provider.
+- Loading, retry, empty and network error states are included.
 - Addons and their manifest URLs are managed locally.
 
 IPFS/IPNS and legacy transports are outside the current implementation. The addon engine retrieves stream and subtitle descriptors; playback and subtitle rendering are separate player features.
