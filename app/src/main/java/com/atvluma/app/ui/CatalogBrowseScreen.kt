@@ -21,6 +21,7 @@ import com.atvluma.app.data.addons.AddonCatalogRepository
 import com.atvluma.app.data.addons.AddonMetaPreview
 import com.atvluma.app.data.addons.CatalogFeed
 import com.atvluma.app.ui.theme.LumaGold
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 
 @Composable
@@ -58,6 +59,8 @@ fun CatalogBrowseScreen(
             canLoadMore = firstPage.hasMore
             hasMore = firstPage.hasMore
             if (items.isEmpty()) error = "Este catálogo no devolvió resultados."
+        } catch (exception: CancellationException) {
+            throw exception
         } catch (exception: Exception) {
             error = exception.message ?: "No fue posible cargar este catálogo."
         } finally {
@@ -75,6 +78,8 @@ fun CatalogBrowseScreen(
                         nextSkip = page.nextSkip
                         canLoadMore = page.hasMore && items.size > previousCount
                         hasMore = canLoadMore
+                    } catch (exception: CancellationException) {
+                        throw exception
                     } catch (exception: Exception) {
                         error = exception.message ?: "No fue posible cargar más resultados."
                         canLoadMore = false
