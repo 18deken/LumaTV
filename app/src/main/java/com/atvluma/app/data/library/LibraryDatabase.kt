@@ -29,8 +29,13 @@ data class LibraryEntry(
     val progress: Float get() = if (durationMs <= 0L) 0f else (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
     fun playbackRequest(): PlaybackRequest? {
         val url = streamUrl?.takeIf { it.isNotBlank() } ?: return null
-        return PlaybackRequest(url, title, mediaType, mediaId, poster, backdrop, episodeId,
-            season, episode, requestHeaders, nextEpisodeId, nextEpisodeTitle)
+        return PlaybackRequest(
+            streamUrl = url, title = title, mediaType = mediaType, mediaId = mediaId,
+            poster = poster, backdrop = backdrop, episodeId = episodeId,
+            season = season, episode = episode, requestHeaders = requestHeaders,
+            nextEpisodeId = nextEpisodeId, nextEpisodeTitle = nextEpisodeTitle,
+            resumePositionMs = positionMs
+        )
     }
 }
 
