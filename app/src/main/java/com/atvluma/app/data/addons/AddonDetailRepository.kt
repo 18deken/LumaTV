@@ -98,7 +98,8 @@ class AddonDetailRepository(context: android.content.Context) {
     }
 
 
-    private fun readCachedDetail(key: String): AddonTitleDetail? = runCatching {
+    private fun readCachedDetail(key: String): AddonTitleDetail? {
+        return runCatching {
         val wrapper = cache.getString(key, null) ?: return null
         if (System.currentTimeMillis() - JSONObject(wrapper).optLong("savedAt") > CACHE_TTL_MS) {
             cache.edit().remove(key).apply()
@@ -120,7 +121,8 @@ class AddonDetailRepository(context: android.content.Context) {
             value.optString("year").takeIf(String::isNotBlank), value.optString("runtime").takeIf(String::isNotBlank),
             value.arrayStrings("genres"), value.optString("synopsis").takeIf(String::isNotBlank),
             value.optString("rating").takeIf(String::isNotBlank), value.arrayStrings("cast"), videos)
-    }.getOrNull()
+        }.getOrNull()
+    }
 
     private fun writeCachedDetail(key: String, detail: AddonTitleDetail) {
         val videos = JSONArray().apply {
