@@ -41,7 +41,7 @@ fun LibraryScreen(
         progress = database.continueWatching()
         watchlist = database.watchlist()
     }
-    LazyColumn(modifier.fillMaxSize().background(Color(0xFF090A0D)), contentPadding = PaddingValues(bottom = 36.dp)) {
+    LazyColumn(modifier.fillMaxSize().background(Color(0xFF0B0B0D)), contentPadding = PaddingValues(bottom = 36.dp)) {
         item {
             Column(Modifier.padding(horizontal = 22.dp, vertical = 24.dp)) {
                 Text("Biblioteca", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
@@ -83,7 +83,7 @@ private fun EmptyLibraryMessage(message: String) {
 @Composable
 private fun LibraryRow(entry: LibraryEntry, subtitle: String, onClick: () -> Unit, onRemove: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)
-        .clip(RoundedCornerShape(12.dp)).background(Color(0xFF17191E))
+        .clip(RoundedCornerShape(12.dp)).background(Color(0xFF1C1D22))
         .clickable(onClick = onClick).lumaTvFocusable().padding(10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(76.dp, 108.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF292D35))) {
