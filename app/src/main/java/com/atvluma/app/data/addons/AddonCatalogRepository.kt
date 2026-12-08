@@ -71,9 +71,10 @@ class AddonCatalogRepository(context: Context) {
             if (genreExtra.options.isEmpty() || genre in genreExtra.options) args["genre"] = genre
         }
         val results = client.catalog(feed.addon, feed.catalog.type, feed.catalog.id, args)
+        val pageItems = results.take(pageSize)
         return CatalogPage(
-            items = results.take(pageSize),
-            nextSkip = skip.coerceAtLeast(0) + results.size,
+            items = pageItems,
+            nextSkip = skip.coerceAtLeast(0) + pageItems.size,
             hasMore = results.size >= pageSize
         )
     }
