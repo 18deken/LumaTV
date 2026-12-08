@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.atvluma.app.data.addons.CatalogFeed
+import com.atvluma.app.data.addons.AddonMetaPreview
 import com.atvluma.app.ui.theme.*
 
 private data class LumaTitle(val name: String, val genre: String, val colors: List<Color>, val tag: String)
@@ -39,6 +40,8 @@ fun LumaApp() {
     val formFactor = rememberLumaFormFactor()
     var selected by remember { mutableIntStateOf(0) }
     var activeFeed by remember { mutableStateOf<CatalogFeed?>(null) }
+    var activeDetail by remember { mutableStateOf<AddonMetaPreview?>(null) }
+    var playbackRequest by remember { mutableStateOf<PlaybackRequest?>(null) }
     when (formFactor) {
         LumaFormFactor.PHONE -> Scaffold(
             containerColor = LumaBackground,
@@ -62,7 +65,7 @@ fun LumaApp() {
                 }
             }
         ) { padding ->
-            PhoneContent(Modifier.fillMaxSize().padding(padding), selected, activeFeed = activeFeed, onOpenFeed = { activeFeed = it }, onBackFromFeed = { activeFeed = null })
+            PhoneContent(Modifier.fillMaxSize().padding(padding), selected, activeFeed = activeFeed, onOpenFeed = { activeFeed = it }, onBackFromFeed = { activeFeed = null }, activeDetail = activeDetail, onOpenDetail = { activeDetail = it }, playbackRequest = playbackRequest, onOpenPlayer = { playbackRequest = it }, onClosePlayer = { playbackRequest = null }, onCloseDetail = { activeDetail = null })
         }
         LumaFormFactor.TABLET -> Row(Modifier.fillMaxSize().background(LumaBackground)) {
             NavigationRail(containerColor = Color(0xFF101115)) {
@@ -75,9 +78,9 @@ fun LumaApp() {
                         colors = NavigationRailItemDefaults.colors(selectedIconColor = LumaGold, selectedTextColor = LumaGold))
                 }
             }
-            PhoneContent(Modifier.weight(1f).fillMaxHeight(), selected, wide = true, activeFeed = activeFeed, onOpenFeed = { activeFeed = it }, onBackFromFeed = { activeFeed = null })
+            PhoneContent(Modifier.weight(1f).fillMaxHeight(), selected, wide = true, activeFeed = activeFeed, onOpenFeed = { activeFeed = it }, onBackFromFeed = { activeFeed = null }, activeDetail = activeDetail, onOpenDetail = { activeDetail = it }, playbackRequest = playbackRequest, onOpenPlayer = { playbackRequest = it }, onClosePlayer = { playbackRequest = null }, onCloseDetail = { activeDetail = null })
         }
-        LumaFormFactor.TV -> TvContent(selected, { selected = it; activeFeed = null }, activeFeed, { activeFeed = it }, { activeFeed = null })
+        LumaFormFactor.TV -> TvContent(selected, { selected = it; activeFeed = null }, activeFeed, { activeFeed = it }, { activeFeed = null }, activeDetail, { activeDetail = it }, playbackRequest, { playbackRequest = it })
     }
 }
 
@@ -88,14 +91,22 @@ private fun PhoneContent(
     wide: Boolean = false,
     activeFeed: CatalogFeed? = null,
     onOpenFeed: (CatalogFeed) -> Unit = {},
-    onBackFromFeed: () -> Unit = {}
+    onBackFromFeed: () -> Unit = {},
+    activeDetail: AddonMetaPreview? = null,
+    onOpenDetail: (AddonMetaPreview) -> Unit = {},
+    playbackRequest: PlaybackRequest? = null,
+    onOpenPlayer: (PlaybackRequest) -> Unit = {},
+    onClosePlayer: () -> Unit = {},
+    onCloseDetail: () -> Unit = {}
 ) {
+    if (playbackRequest != null) { PlayerRouteScreen(playbackRequest, onClosePlayer); return }
+    if (activeDetail != null) { DetailScreen(activeDetail, modifier, onBack = onCloseDetail, onOpenPlayer = onOpenPlayer); return }
     if (selected == 0) {
-        if (activeFeed != null) CatalogBrowseScreen(activeFeed, modifier, onBackFromFeed)
-        else CatalogHomeScreen(modifier, onOpenFeed)
+        if (activeFeed != null) CatalogBrowseScreen(activeFeed, modifier, onBackFromFeed, onOpenDetail)
+        else CatalogHomeScreen(modifier, onOpenFeed, onOpenDetail)
         return
     }
-    if (selected == 1) { UnifiedSearchScreen(modifier); return }
+    if (selected == 1) { UnifiedSearchScreen(modifier, onOpenDetail); return }
     if (selected == 3) { AddonsScreen(modifier); return }
     if (selected == 4) { SourcesScreen(modifier); return }
     LazyColumn(modifier.background(LumaBackground), contentPadding = PaddingValues(bottom = 26.dp)) {
@@ -166,7 +177,13 @@ private fun TvContent(
     onSelect: (Int) -> Unit,
     activeFeed: CatalogFeed?,
     onOpenFeed: (CatalogFeed) -> Unit,
-    onBackFromFeed: () -> Unit
+    onBackFromFeed: () -> Unit,
+    activeDetail: AddonMetaPreview? = null,
+    onOpenDetail: (AddonMetaPreview) -> Unit = {},
+    playbackRequest: PlaybackRequest? = null,
+    onOpenPlayer: (PlaybackRequest) -> Unit = {},
+    onClosePlayer: () -> Unit = {},
+    onCloseDetail: () -> Unit = {}
 ) {
     Row(Modifier.fillMaxSize().background(LumaBackground)) {
         Column(
@@ -191,12 +208,15 @@ private fun TvContent(
             }
         }
         Box(Modifier.weight(1f).fillMaxHeight()) {
-            when (selected) {
+            when {
+                playbackRequest != null -> PlayerRouteScreen(playbackRequest, onClosePlayer)
+                activeDetail != null -> DetailScreen(activeDetail, Modifier.fillMaxSize(), onBack = onCloseDetail, onOpenPlayer = onOpenPlayer)
+                else -> when (selected) {
                 0 -> {
-                    if (activeFeed != null) CatalogBrowseScreen(activeFeed, Modifier.fillMaxSize(), onBackFromFeed)
-                    else CatalogHomeScreen(Modifier.fillMaxSize(), onOpenFeed)
+                    if (activeFeed != null) CatalogBrowseScreen(activeFeed, Modifier.fillMaxSize(), onBackFromFeed, onOpenDetail)
+                    else CatalogHomeScreen(Modifier.fillMaxSize(), onOpenFeed, onOpenDetail)
                 }
-                1 -> UnifiedSearchScreen(Modifier.fillMaxSize())
+                1 -> UnifiedSearchScreen(Modifier.fillMaxSize(), onOpenDetail)
                 3 -> AddonsScreen(Modifier.fillMaxSize())
                 4 -> SourcesScreen(Modifier.fillMaxSize())
                 2 -> Column(Modifier.fillMaxSize().padding(32.dp)) {
@@ -212,6 +232,7 @@ private fun TvContent(
                         HorizontalDivider(color = Color(0xFF292B30))
                     }
                 }
+            }
             }
         }
     }
@@ -229,5 +250,22 @@ private fun TvPosterRow(items: List<LumaTitle>) {
                 Text(item.genre, color = Color.Gray, fontSize = 10.sp)
             }
         }
+    }
+}
+
+
+@Composable
+private fun PlayerRouteScreen(request: PlaybackRequest, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF090A0D)).padding(24.dp), verticalArrangement = Arrangement.Center) {
+        Text("LUMA PLAYER", color = LumaGold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Spacer(Modifier.height(14.dp))
+        Text(request.title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Text("Fuente seleccionada · ${request.mediaType}", color = Color.LightGray, fontSize = 12.sp)
+        Spacer(Modifier.height(14.dp))
+        Text("La solicitud de reproducción está preparada para Media3.", color = Color.White)
+        Spacer(Modifier.height(8.dp))
+        Text(request.streamUrl, color = Color.Gray, fontSize = 10.sp)
+        Spacer(Modifier.height(20.dp))
+        Button(onClick = onBack, colors = ButtonDefaults.buttonColors(containerColor = LumaGold, contentColor = Color.Black)) { Text("Volver al detalle") }
     }
 }
