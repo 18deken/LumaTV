@@ -50,9 +50,14 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.atvluma.app.data.addons.AddonSubtitleRepository
 import com.atvluma.app.data.addons.ExternalSubtitle
+import com.atvluma.app.data.addons.AddonDetailRepository
+import com.atvluma.app.data.library.LibraryDatabase
+import com.atvluma.app.data.library.LibraryEntry
 import com.atvluma.app.ui.theme.LumaGold
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import java.io.File
 import java.util.Locale
 import kotlin.math.max
@@ -75,6 +80,14 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
     val context = LocalContext.current
     val activity = context as? Activity
     val subtitleRepository = remember(context) { AddonSubtitleRepository(context) }
+    val detailRepository = remember(context) { AddonDetailRepository(context) }
+    val library = remember(context) { LibraryDatabase(context) }
+    val scope = rememberCoroutineScope()
+    var currentRequest by remember(request) { mutableStateOf(request) }
+    val currentRequestState by rememberUpdatedState(currentRequest)
+    var showNextEpisode by remember { mutableStateOf(false) }
+    var loadingNextEpisode by remember { mutableStateOf(false) }
+    var nextEpisodeError by remember { mutableStateOf<String?>(null) }
     val exoPlayer = remember(request.streamUrl, request.requestHeaders) {
         val httpFactory = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
@@ -128,9 +141,18 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
                 PlaybackSession.isPlaying = isPlaying
+                if (!isPlaying) {
+                    val active = currentRequestState
+                    val positionNow = exoPlayer.currentPosition.coerceAtLeast(0L)
+                    val durationNow = exoPlayer.duration.coerceAtLeast(0L)
+                    if (positionNow > 0L && durationNow > 0L) scope.launch {
+                        library.saveProgress(progressEntry(active, positionNow, durationNow))
+                    }
+                }
             }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 buffering = playbackState == Player.STATE_BUFFERING
+                if (playbackState == Player.STATE_ENDED && currentRequestState.nextEpisodeId != null) showNextEpisode = true
                 if (playbackState == Player.STATE_READY) {
                     duration = exoPlayer.duration.coerceAtLeast(0L)
                     buffering = false
@@ -160,6 +182,12 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                 PlaybackSession.player = null
                 PlaybackSession.isPlaying = false
             }
+            val active = currentRequestState
+            val positionNow = exoPlayer.currentPosition.coerceAtLeast(0L)
+            val durationNow = exoPlayer.duration.coerceAtLeast(0L)
+            if (positionNow > 0L && durationNow > 0L) runCatching {
+                library.saveProgressBlocking(progressEntry(active, positionNow, durationNow))
+            }
             exoPlayer.release()
             activity?.requestedOrientation = originalOrientation
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -173,9 +201,22 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
         while (isActive) {
             if (!scrubbing) position = exoPlayer.currentPosition.coerceAtLeast(0L)
             duration = exoPlayer.duration.takeIf { it > 0L } ?: 0L
+            if (duration > 0L && currentRequestState.nextEpisodeId != null && position >= (duration * 0.9f).toLong()) showNextEpisode = true
             playing = exoPlayer.isPlaying
             isPip = PlaybackSession.isInPictureInPicture
             delay(400)
+        }
+    }
+
+    LaunchedEffect(exoPlayer) {
+        while (isActive) {
+            delay(10_000)
+            val active = currentRequestState
+            val positionNow = exoPlayer.currentPosition.coerceAtLeast(0L)
+            val durationNow = exoPlayer.duration.coerceAtLeast(0L)
+            if (positionNow > 0L && durationNow > 0L) {
+                runCatching { library.saveProgress(progressEntry(active, positionNow, durationNow)) }
+            }
         }
     }
 
@@ -390,6 +431,49 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
         }
     }
 
+    if (showNextEpisode && currentRequest.nextEpisodeId != null && !isPip) {
+        Column(Modifier.align(Alignment.BottomEnd).padding(20.dp), horizontalAlignment = Alignment.End) {
+            nextEpisodeError?.let { Text(it, color = Color(0xFFFFB4A9), fontSize = 10.sp) }
+            Button(
+                onClick = {
+                    if (!loadingNextEpisode) scope.launch {
+                        loadingNextEpisode = true
+                        nextEpisodeError = null
+                        runCatching {
+                            val nextId = currentRequest.nextEpisodeId ?: error("No hay siguiente episodio.")
+                            val result = detailRepository.streamResults(currentRequest.mediaType, nextId)
+                                .first { batch -> batch.streams.any { !it.url.isNullOrBlank() } }
+                            val stream = result.streams.first { !it.url.isNullOrBlank() }
+                            val nextUrl = stream.url ?: error("El siguiente episodio no tiene una fuente directa.")
+                            val previous = currentRequest
+                            val nextRequest = previous.copy(
+                                streamUrl = nextUrl,
+                                title = currentRequest.nextEpisodeTitle ?: "Siguiente episodio",
+                                episodeId = nextId,
+                                requestHeaders = playerRequestHeaders(stream.behaviorHints),
+                                nextEpisodeId = null,
+                                nextEpisodeTitle = null
+                            )
+                            library.deleteProgress(previous.mediaType, previous.mediaId, previous.episodeId)
+                            currentRequest = nextRequest
+                            exoPlayer.setMediaItem(MediaItem.fromUri(nextUrl))
+                            exoPlayer.prepare()
+                            exoPlayer.playWhenReady = true
+                            position = 0L
+                            showNextEpisode = false
+                        }.onFailure { nextEpisodeError = it.message ?: "No se pudo cargar el siguiente episodio." }
+                        loadingNextEpisode = false
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = LumaGold, contentColor = Color.Black),
+                enabled = !loadingNextEpisode
+            ) {
+                if (loadingNextEpisode) CircularProgressIndicator(Modifier.size(18.dp), color = Color.Black, strokeWidth = 2.dp)
+                else Text("Siguiente episodio  ›", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+
     LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
 }
 
@@ -436,4 +520,40 @@ private fun shiftSubtitleTimestamps(source: String, offsetMs: Int): String {
         if (match.groupValues[1].isNotEmpty() || h > 0) "%02d:%02d:%02d%s%03d".format(h, m, s, match.groupValues[4], ms)
         else "%02d:%02d%s%03d".format(m, s, match.groupValues[4], ms)
     }
+}
+
+private fun progressEntry(request: PlaybackRequest, positionMs: Long, durationMs: Long) = LibraryEntry(
+    mediaType = request.mediaType,
+    mediaId = request.mediaId,
+    episodeId = request.episodeId,
+    title = request.title,
+    poster = request.poster,
+    backdrop = request.backdrop,
+    streamUrl = request.streamUrl,
+    requestHeaders = request.requestHeaders,
+    positionMs = positionMs,
+    durationMs = durationMs,
+    season = request.season,
+    episode = request.episode,
+    nextEpisodeId = request.nextEpisodeId,
+    nextEpisodeTitle = request.nextEpisodeTitle,
+    updatedAt = System.currentTimeMillis()
+)
+
+private fun playerRequestHeaders(hints: org.json.JSONObject): Map<String, String> {
+    val result = linkedMapOf<String, String>()
+    val proxy = hints.optJSONObject("proxyHeaders")
+    listOf(proxy, proxy?.optJSONObject("request"), proxy?.optJSONObject("headers")).forEach { source ->
+        if (source != null) {
+            val keys = source.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                if (key.equals("User-Agent", true) || key.equals("Referer", true) ||
+                    key.equals("Origin", true) || key.equals("Cookie", true)) {
+                    source.optString(key).takeIf { it.isNotBlank() }?.let { result[key] = it }
+                }
+            }
+        }
+    }
+    return result
 }
