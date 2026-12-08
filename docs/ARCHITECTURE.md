@@ -1,43 +1,50 @@
-# ATV Luma architecture baseline
+# ATV Luma architecture
 
-Presentation (adaptive device shell and features) -> Domain (use cases, entities and repository contracts) -> Data (repositories, database and remote clients) -> Platform (Android lifecycle, Media3, network, storage and input).
+Presentation -> Domain -> Data -> Platform. UI features depend on provider contracts and do not perform network requests directly.
 
-| Form factor | Navigation | Input | Layout |
-|---|---|---|---|
-| Phone | Bottom navigation | Touch + system IME | Single-column, portrait-first |
-| Tablet | Navigation rail / expanded panes | Touch, keyboard, pointer | Two-pane when space permits |
-| Android TV | Side navigation | D-pad, select, back | Landscape, focus-visible |
+## Adaptive presentation
+- Phone: bottom navigation and touch-first layouts.
+- Tablet: navigation rail and expanded layouts.
+- Android TV: side navigation and remote-first layouts.
 
-TV is detected explicitly using Configuration.UI_MODE_TYPE_TELEVISION. Phone/tablet use available width.
+## LumaAddonEngine
 
-## Feature boundaries
-- auth, home, search, details, library, sources, player and settings.
-- Core boundaries: model, domain, data, designsystem, network, database and player.
+Implemented in `data/addons/AddonEngine.kt`.
 
-## Provider engines
+- `AddonUrlParser` normalizes a manifest URL and requires HTTPS.
+- `AddonHttpClient` fetches and validates manifest JSON and exposes suspend methods for catalog, meta, stream and subtitles resources.
+- Manifest parsing supports resource declarations as strings or filtered resource objects, supported types, ID prefixes, catalogs and catalog extras.
+- Catalog extra arguments are sent in the protocol's path-argument format.
+- `AddonRegistry` stores installed manifest URLs locally and ensures Cinemeta is registered as the default addon.
+- OkHttp runs network requests on Dispatchers.IO and applies bounded timeouts.
 
-### LumaAddonEngine
-Independent addon runtime designed to consume the public Stremio-compatible addon protocol without embedding or copying Stremio Origin application code. Planned contracts cover addon manifests, declared resources, catalogs, metadata and streams. Addons remain external providers; the app must validate manifest URLs and handle timeouts, malformed responses and provider failures.
+The Addons screen installs addons by URL, validates their manifest before saving, lists their declared capabilities and supports uninstalling non-default addons. The home screen fetches Cinemeta's movie/top and series/top catalogs and displays real catalog metadata and poster URLs.
 
-### LumaIPTVEngine
-Independent IPTV source engine for:
-- M3U/M3U8 playlists (remote URL and local file import planned).
-- Xtream Codes-compatible services (server URL, username and password).
-- XMLTV EPG, channel groups, live streams, VOD and series where exposed by the provider.
+## Protocol scope
 
-The first implementation milestone adds an M3U entry parser and a source-registration screen. The screen currently stores M3U URL and Xtream server/user configuration locally; it does not yet download playlists, authenticate with Xtream, parse XMLTV, or play IPTV channels. Xtream passwords are intentionally not persisted until encrypted credential storage is implemented.
+Implemented HTTP(S) resources:
+- `/manifest.json`
+- `/catalog/{type}/{id}.json` and catalog extra arguments
+- `/meta/{type}/{id}.json`
+- `/stream/{type}/{id}.json`
+- `/subtitles/{type}/{id}.json` with extra arguments
+
+IPFS/IPNS and legacy Stremio transports are not implemented. HTTPS is required for remote addons to avoid enabling global Android cleartext traffic.
+
+## LumaIPTVEngine
+
+A separate planned provider engine for M3U/M3U8, Xtream-compatible services and XMLTV EPG. The current source-registration UI and M3U parser are an initial foundation; playlist downloading, Xtream authentication and EPG ingestion remain future work.
 
 ## Shared playback
-Addon streams and IPTV streams will resolve through separate provider engines and normalized playback requests. Both may use the shared Luma Player abstraction backed by AndroidX Media3. Provider-specific models and credentials must not leak into presentation components.
+
+Addon and IPTV engines return provider-neutral stream descriptors. A shared Luma Player backed by AndroidX Media3 will consume playable URLs. Torrent/info-hash resolution and non-HTTP stream handling require additional resolver integrations.
 
 ## Security and reliability
-- Require HTTPS for newly registered remote sources in the initial UI.
-- Never write Xtream passwords, tokens or full credential-bearing URLs to logs.
-- Add encrypted credential storage before persisting Xtream secrets.
-- Perform all provider network I/O off the main thread with bounded timeouts.
-- Treat manifests, playlist metadata and stream URLs as untrusted input.
+- Remote addon URLs require HTTPS.
+- Network calls have connection, read and total-call timeouts.
+- Manifest/resource JSON is validated before mapping into app models.
+- Addon metadata and stream URLs are untrusted input.
+- Provider network calls run off the main thread.
 
-Start with one app module until contracts stabilize. Split into Gradle modules incrementally. Keep providers behind repository interfaces and playback behind an abstraction. Do not copy code/assets from reference projects without confirming license and provenance.
-
-## Not implemented yet
-Production addon discovery/runtime, remote M3U import, Xtream authentication/API client, XMLTV EPG, catalog normalization, account backend, sync backend and production player.
+## Future work
+Unified cross-addon search, full detail and episode experience, Media3 playback, external audio/subtitle selection, Continue Watching, cloud sync and full IPTV runtime.
