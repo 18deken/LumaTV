@@ -155,7 +155,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
             }
             override fun onPlaybackStateChanged(playbackState: Int) {
                 buffering = playbackState == Player.STATE_BUFFERING
-                if (playbackState == Player.STATE_ENDED && currentRequestState.nextEpisodeId != null) showNextEpisode = true
+                if (playbackState == Player.STATE_ENDED && (currentRequestState.nextEpisodes.isNotEmpty() || currentRequestState.nextEpisodeId != null)) showNextEpisode = true
                 if (playbackState == Player.STATE_READY) {
                     duration = exoPlayer.duration.coerceAtLeast(0L)
                     buffering = false
@@ -204,7 +204,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
         while (isActive) {
             if (!scrubbing) position = exoPlayer.currentPosition.coerceAtLeast(0L)
             duration = exoPlayer.duration.takeIf { it > 0L } ?: 0L
-            if (duration > 0L && currentRequestState.nextEpisodeId != null && position >= (duration * 0.9f).toLong()) showNextEpisode = true
+            if (duration > 0L && (currentRequestState.nextEpisodes.isNotEmpty() || currentRequestState.nextEpisodeId != null) && position >= (duration * 0.9f).toLong()) showNextEpisode = true
             playing = exoPlayer.isPlaying
             isPip = PlaybackSession.isInPictureInPicture
             delay(400)
@@ -434,7 +434,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
         }
     }
 
-    if (showNextEpisode && currentRequest.nextEpisodeId != null && !isPip) {
+    if (showNextEpisode && (currentRequest.nextEpisodes.isNotEmpty() || currentRequest.nextEpisodeId != null) && !isPip) {
         Column(Modifier.align(Alignment.BottomEnd).padding(20.dp), horizontalAlignment = Alignment.End) {
             nextEpisodeError?.let { Text(it, color = Color(0xFFFFB4A9), fontSize = 10.sp) }
             Button(
@@ -443,7 +443,8 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                         loadingNextEpisode = true
                         nextEpisodeError = null
                         runCatching {
-                            val nextId = currentRequest.nextEpisodeId ?: error("No hay siguiente episodio.")
+                            val nextInfo = currentRequest.nextEpisodes.firstOrNull()
+                            val nextId = nextInfo?.id ?: currentRequest.nextEpisodeId ?: error("No hay siguiente episodio.")
                             val result = detailRepository.streamResults(currentRequest.mediaType, nextId)
                                 .first { batch -> batch.streams.any { !it.url.isNullOrBlank() } }
                             val stream = result.streams.first { !it.url.isNullOrBlank() }
@@ -453,9 +454,12 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                                 streamUrl = nextUrl,
                                 title = currentRequest.nextEpisodeTitle ?: "Siguiente episodio",
                                 episodeId = nextId,
+                                season = nextInfo?.season,
+                                episode = nextInfo?.episode,
                                 requestHeaders = playerRequestHeaders(stream.behaviorHints),
-                                nextEpisodeId = null,
-                                nextEpisodeTitle = null,
+                                nextEpisodeId = currentRequest.nextEpisodes.drop(1).firstOrNull()?.id,
+                                nextEpisodeTitle = currentRequest.nextEpisodes.drop(1).firstOrNull()?.title,
+                                nextEpisodes = currentRequest.nextEpisodes.drop(1),
                                 resumePositionMs = 0L
                             )
                             library.deleteProgress(previous.mediaType, previous.mediaId, previous.episodeId)
@@ -542,6 +546,7 @@ private fun progressEntry(request: PlaybackRequest, positionMs: Long, durationMs
     episode = request.episode,
     nextEpisodeId = request.nextEpisodeId,
     nextEpisodeTitle = request.nextEpisodeTitle,
+    nextEpisodes = request.nextEpisodes,
     updatedAt = System.currentTimeMillis()
 )
 
