@@ -34,9 +34,13 @@ data class AddonSearchGroup(
     val items: List<AddonMetaPreview>
 )
 
+private object AddonCatalogMemoryCache {
+    val values = ConcurrentHashMap<String, String>()
+}
+
 class AddonCatalogRepository(context: Context) {
     private val cache = context.applicationContext.getSharedPreferences("luma_catalog_cache", Context.MODE_PRIVATE)
-    private val memoryCache = ConcurrentHashMap<String, String>()
+    private val memoryCache = AddonCatalogMemoryCache.values
     private val cacheTtlMs = 20L * 60L * 1000L
     private val client = AddonHttpClient()
     private val registry = AddonRegistry(context, client)
