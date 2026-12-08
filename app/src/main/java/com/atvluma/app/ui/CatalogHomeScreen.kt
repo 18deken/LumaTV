@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -142,7 +143,7 @@ private fun FeaturedHero(item: AddonMetaPreview?, loading: Boolean, onClick: () 
     Box(
         Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(250.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF39444C), Color(0xFF15191F))))
+            .background(Brush.linearGradient(listOf(Color(0xFF1C1D22), Color(0xFF0B0B0D))))
             .clickable(enabled = item != null, onClick = onClick).lumaTvFocusable()
     ) {
         if (!item?.background.isNullOrBlank()) {
