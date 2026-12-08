@@ -109,6 +109,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
     var tracks by remember { mutableStateOf(Tracks.EMPTY) }
     var externalSubtitles by remember { mutableStateOf<List<ExternalSubtitle>>(emptyList()) }
     var selectedExternalSubtitle by remember { mutableStateOf<ExternalSubtitle?>(null) }
+    var pendingEmbeddedSubtitleLabel by remember { mutableStateOf<String?>(null) }
     var subtitleLoading by remember { mutableStateOf(true) }
     var subtitleError by remember { mutableStateOf<String?>(null) }
     var playerError by remember { mutableStateOf<String?>(null) }
@@ -225,6 +226,15 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
         }.onFailure { subtitleError = it.message ?: "No se pudo cargar el subtítulo." }
     }
 
+    LaunchedEffect(tracks, pendingEmbeddedSubtitleLabel) {
+        val label = pendingEmbeddedSubtitleLabel ?: return@LaunchedEffect
+        val choice = trackChoices(tracks, C.TRACK_TYPE_TEXT).firstOrNull { it.label == label }
+        if (choice != null) {
+            selectTrack(exoPlayer, choice, C.TRACK_TYPE_TEXT)
+            pendingEmbeddedSubtitleLabel = null
+        }
+    }
+
     val audioChoices = remember(tracks) { trackChoices(tracks, C.TRACK_TYPE_AUDIO) }
     val textChoices = remember(tracks) { trackChoices(tracks, C.TRACK_TYPE_TEXT) }
 
@@ -324,6 +334,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                             TextButton(onClick = { subtitleMenu = true }) { Text("Subtítulos", color = Color.White) }
                             DropdownMenu(subtitleMenu, { subtitleMenu = false }) {
                                 DropdownMenuItem(text = { Text("Desactivados") }, onClick = {
+                                    pendingEmbeddedSubtitleLabel = null
                                     selectedExternalSubtitle = null
                                     exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
                                         .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
@@ -331,16 +342,16 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                                 })
                                 textChoices.forEach { choice ->
                                     DropdownMenuItem(text = { Text("Integrado · ${choice.label}") }, onClick = {
+                                        if (externalSubtitleApplied) pendingEmbeddedSubtitleLabel = choice.label
+                                        else selectTrack(exoPlayer, choice, C.TRACK_TYPE_TEXT)
                                         selectedExternalSubtitle = null
-                                        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
-                                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                                            .setOverrideForType(TrackSelectionOverride(choice.group.mediaTrackGroup, listOf(choice.trackIndex))).build()
                                         subtitleMenu = false
                                     })
                                 }
                                 if (externalSubtitles.isNotEmpty()) Divider()
                                 externalSubtitles.forEach { subtitle ->
                                     DropdownMenuItem(text = { Text("Externo · ${subtitle.label}") }, onClick = {
+                                        pendingEmbeddedSubtitleLabel = null
                                         exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()
                                         selectedExternalSubtitle = subtitle
                                         subtitleMenu = false
