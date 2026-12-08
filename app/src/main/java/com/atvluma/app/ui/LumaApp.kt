@@ -2,6 +2,7 @@ package com.atvluma.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -114,21 +115,11 @@ private fun PhoneContent(
     LazyColumn(modifier.background(LumaBackground), contentPadding = PaddingValues(bottom = 26.dp)) {
         item {
             Column(Modifier.padding(22.dp)) {
-                Text(if (selected == 2) "Mi lista" else "Ajustes", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    if (selected == 2) "Tus títulos guardados aparecerán aquí."
-                    else "Preferencias y configuración de ATV Luma.",
-                    color = Color.LightGray
-                )
-                if (selected == 2) {
-                    LibraryScreen(Modifier.fillMaxWidth(), {}, { entry -> })
-                } else {
-                    Spacer(Modifier.height(24.dp))
-                    listOf("Cuenta", "Preferencias de reproducción", "Idioma", "Subtítulos", "Acerca de Luma", "Versión 0.1.0").forEach {
-                        Text(it, color = Color.White, modifier = Modifier.fillMaxWidth().padding(vertical = 17.dp))
-                        HorizontalDivider(color = Color(0xFF292B30))
-                    }
+                Text("Ajustes", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(24.dp))
+                listOf("Cuenta", "Preferencias de reproducción", "Idioma", "Subtítulos", "Acerca de Luma", "Versión 0.1.0").forEach {
+                    Text(it, color = Color.White, modifier = Modifier.fillMaxWidth().padding(vertical = 17.dp))
+                    HorizontalDivider(color = Color(0xFF292B30))
                 }
             }
         }
@@ -148,7 +139,7 @@ private fun SectionHeader(title: String, action: String) {
 private fun PosterRow(items: List<LumaTitle>) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items.forEach { item ->
-            Column(Modifier.width(112.dp).focusable()) {
+            Column(Modifier.width(112.dp).lumaTvFocusable()) {
                 Box(Modifier.fillMaxWidth().height(158.dp).clip(RoundedCornerShape(10.dp))
                     .background(Brush.linearGradient(item.colors)), contentAlignment = Alignment.Center) {
                     Text(item.name.split(" ").take(2).joinToString("\n"), color = Color.White.copy(alpha = 0.92f),
