@@ -3,6 +3,7 @@ package com.atvluma.app.ui
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.focusGroup
@@ -52,7 +53,7 @@ fun LumaApp() {
         LumaFormFactor.PHONE -> Scaffold(
             containerColor = LumaBackground,
             bottomBar = {
-                NavigationBar(containerColor = Color(0xFF111216), contentColor = Color.White) {
+                NavigationBar(modifier = Modifier.border(1.dp, LumaBorder), containerColor = Color(0xFF111216), contentColor = Color.White) {
                     destinations.forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = selected == index,
@@ -84,7 +85,7 @@ fun LumaApp() {
                         colors = NavigationRailItemDefaults.colors(selectedIconColor = LumaGold, selectedTextColor = LumaGold))
                 }
             }
-            PhoneContent(Modifier.weight(1f).fillMaxHeight(), selected, wide = true, activeFeed = activeFeed, onOpenFeed = { activeFeed = it }, onBackFromFeed = { activeFeed = null }, activeDetail = activeDetail, onOpenDetail = { activeDetail = it }, playbackRequest = playbackRequest, onOpenPlayer = { playbackRequest = it }, onClosePlayer = { playbackRequest = null }, onCloseDetail = { activeDetail = null }, onResume = { playbackRequest = it })
+            PhoneContent(Modifier.weight(1f).fillMaxHeight(), selected, wide = true, activeFeed = activeFeed, onOpenFeed = { activeFeed = it }, onBackFromFeed = { activeFeed = null }, activeDetail = activeDetail, onOpenDetail = { activeDetail = it }, playbackRequest = playbackRequest, onOpenPlayer = { playbackRequest = it }, onClosePlayer = { playbackRequest = null }, onCloseDetail = { activeDetail = null }, onResume = { playbackRequest = it }, onNavigate = { selected = it })
         }
         LumaFormFactor.TV -> TvContent(selected, { selected = it; activeFeed = null }, activeFeed, { activeFeed = it }, { activeFeed = null }, activeDetail, { activeDetail = it }, playbackRequest, { playbackRequest = it }, { playbackRequest = null }, { activeDetail = null }, { playbackRequest = it })
     }
