@@ -11,10 +11,10 @@ Presentation -> Domain -> Data -> Platform. UI features depend on provider contr
 
 Implemented in `data/addons/AddonEngine.kt`.
 
-- `AddonUrlParser` normalizes a manifest URL and requires HTTPS.
+- `AddonUrlParser` normalizes manifest URLs and requires HTTPS.
 - `AddonHttpClient` fetches and validates manifest JSON and exposes suspend methods for catalog, meta, stream and subtitles resources.
-- Manifest parsing supports resource declarations as strings or filtered resource objects, supported types, ID prefixes, catalogs and catalog extras.
-- Catalog extra arguments are sent in the protocol's path-argument format.
+- Manifest parsing supports resource declarations, supported types, ID prefixes, catalogs, and catalog extra descriptors including options and required flags.
+- Catalog extra arguments are encoded in the Stremio route path format.
 - `AddonRegistry` stores installed manifest URLs locally and ensures Cinemeta is registered as the default addon.
 - OkHttp runs network requests on Dispatchers.IO and applies bounded timeouts.
 
@@ -22,26 +22,38 @@ Implemented in `data/addons/AddonEngine.kt`.
 
 Implemented in `data/addons/AddonCatalogRepository.kt` and `ui/CatalogHomeScreen.kt`.
 
-- Reads the manifests of all installed addons.
-- Selects available movie, series and trending/popular catalogs.
-- Fetches the selected catalogs concurrently and isolates individual provider failures.
-- Deduplicates catalog entries by content type and ID.
-- Displays poster images and release information in horizontal carousels.
+- Discovers every catalog declared by each installed addon.
+- Fetches catalog first pages concurrently and isolates provider failures.
+- Renders a featured hero using available background/poster metadata, title, release year and rating.
+- Renders horizontal carousels for each available addon catalog.
+- Catalog cards display poster, title, year and IMDb rating.
+- Each carousel opens a full catalog browser.
+
+## Catalog browser and pagination
+
+Implemented in `ui/CatalogBrowseScreen.kt`.
+
+- Sends the Stremio `skip` extra argument for the initial page and subsequent pages.
+- Loads more entries as the user approaches the end of the list.
+- Reads `genre` extra options from the catalog manifest and applies the selected value to catalog requests.
+- When the manifest declares genre without enumerated options, available genre labels are derived from returned metadata.
+- Stops repeated pages that do not add new content and provides retry on network errors.
 
 ## Unified search
 
 Implemented in `ui/UnifiedSearchScreen.kt`.
 
-- Uses each installed addon's catalog declarations that advertise the `search` extra.
-- Issues catalog requests concurrently using the search term as the extra argument.
-- Debounces text input, deduplicates cross-addon results and presents provider attribution.
+- Debounces input before issuing requests.
+- Queries every installed addon catalog declaring the `search` extra concurrently.
+- Groups returned items by media type and addon; duplicate IDs are removed within each provider/type group.
+- Displays loading, empty, error and retry states.
 - Addons that do not advertise search are not queried.
 
 ## Protocol scope
 
 Implemented HTTP(S) resources:
 - `/manifest.json`
-- `/catalog/{type}/{id}.json` and catalog extra arguments
+- `/catalog/{type}/{id}.json` and catalog extra arguments, including `skip`, `search` and `genre`
 - `/meta/{type}/{id}.json`
 - `/stream/{type}/{id}.json`
 - `/subtitles/{type}/{id}.json` with extra arguments
