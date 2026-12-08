@@ -71,7 +71,7 @@ fun LumaApp() {
                 }
             }
         ) { padding ->
-            PhoneContent(Modifier.fillMaxSize().padding(padding), selected, activeFeed = activeFeed, onOpenFeed = { activeFeed = it }, onBackFromFeed = { activeFeed = null }, activeDetail = activeDetail, onOpenDetail = { activeDetail = it }, playbackRequest = playbackRequest, onOpenPlayer = { playbackRequest = it }, onClosePlayer = { playbackRequest = null }, onCloseDetail = { activeDetail = null }, onResume = { playbackRequest = it })
+            PhoneContent(Modifier.fillMaxSize().padding(padding), selected, activeFeed = activeFeed, onOpenFeed = { activeFeed = it }, onBackFromFeed = { activeFeed = null }, activeDetail = activeDetail, onOpenDetail = { activeDetail = it }, playbackRequest = playbackRequest, onOpenPlayer = { playbackRequest = it }, onClosePlayer = { playbackRequest = null }, onCloseDetail = { activeDetail = null }, onResume = { playbackRequest = it }, onNavigate = { selected = it })
         }
         LumaFormFactor.TABLET -> Row(Modifier.fillMaxSize().background(LumaBackground)) {
             NavigationRail(containerColor = Color(0xFF111216)) {
@@ -104,13 +104,14 @@ private fun PhoneContent(
     onOpenPlayer: (PlaybackRequest) -> Unit = {},
     onClosePlayer: () -> Unit = {},
     onCloseDetail: () -> Unit = {},
-    onResume: (PlaybackRequest) -> Unit = {}
+    onResume: (PlaybackRequest) -> Unit = {},
+    onNavigate: (Int) -> Unit = {}
 ) {
     if (playbackRequest != null) { PlayerRouteScreen(playbackRequest, onClosePlayer); return }
     if (activeDetail != null) { DetailScreen(activeDetail, modifier, onBack = onCloseDetail, onOpenPlayer = onOpenPlayer); return }
     if (selected == 0) {
         if (activeFeed != null) CatalogBrowseScreen(activeFeed, modifier, onBackFromFeed, onOpenDetail)
-        else CatalogHomeScreen(modifier, onOpenFeed, onOpenDetail, onResume)
+        else CatalogHomeScreen(modifier, onOpenFeed, onOpenDetail, onResume, onNavigate)
         return
     }
     if (selected == 1) { UnifiedSearchScreen(modifier, onOpenDetail); return }
@@ -226,7 +227,7 @@ private fun TvContent(
                 else -> when (selected) {
                 0 -> {
                     if (activeFeed != null) CatalogBrowseScreen(activeFeed, Modifier.fillMaxSize(), onBackFromFeed, onOpenDetail)
-                    else CatalogHomeScreen(Modifier.fillMaxSize(), onOpenFeed, onOpenDetail, onResume)
+                    else CatalogHomeScreen(Modifier.fillMaxSize(), onOpenFeed, onOpenDetail, onResume, onSelect)
                 }
                 1 -> UnifiedSearchScreen(Modifier.fillMaxSize(), onOpenDetail)
                 3 -> AddonsScreen(Modifier.fillMaxSize())
