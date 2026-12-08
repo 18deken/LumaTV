@@ -67,9 +67,10 @@ fun CatalogBrowseScreen(
                     loadingMore = true
                     try {
                         val page = repository.loadCatalogPage(feed, nextSkip, selectedGenre)
-                        items = items + page.items
+                        val previousCount = items.size
+                        items = (items + page.items).distinctBy { it.type + "|" + it.id }
                         nextSkip = page.nextSkip
-                        canLoadMore = page.hasMore && page.items.isNotEmpty()
+                        canLoadMore = page.hasMore && items.size > previousCount
                         hasMore = canLoadMore
                     } catch (exception: Exception) {
                         error = exception.message ?: "No fue posible cargar más resultados."
