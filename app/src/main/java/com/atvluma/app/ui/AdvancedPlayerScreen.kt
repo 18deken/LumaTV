@@ -423,7 +423,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                 view.subtitleView?.setApplyEmbeddedStyles(false)
                 view.subtitleView?.setStyle(CaptionStyleCompat(
                     if (subtitleGold) AndroidColor.rgb(243, 210, 138) else AndroidColor.rgb(245, 245, 247),
-                    AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT,
+                    AndroidColor.argb(128, 0, 0, 0), AndroidColor.TRANSPARENT,
                     CaptionStyleCompat.EDGE_TYPE_OUTLINE, AndroidColor.BLACK, null
                 ))
             }
