@@ -81,9 +81,10 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
     val seasons = meta?.videos.orEmpty().mapNotNull { it.season }.distinct().sorted()
     val chosenSeason = seasons.getOrNull(season) ?: seasons.firstOrNull()
     val episodes = meta?.videos.orEmpty().filter { it.season == chosenSeason }.sortedBy { it.episode ?: Int.MAX_VALUE }
+    val orderedEpisodes = meta?.videos.orEmpty().sortedWith(compareBy({ it.season ?: 0 }, { it.episode ?: 0 }))
     val nextEpisode = streamEpisode?.let { current ->
-        val index = episodes.indexOfFirst { it.id == current.id }
-        if (index >= 0) episodes.getOrNull(index + 1) else null
+        val index = orderedEpisodes.indexOfFirst { it.id == current.id }
+        if (index >= 0) orderedEpisodes.getOrNull(index + 1) else null
     }
     val streams = batches.flatMap { it.streams }
     val addons = listOf("Todos") + streams.map { it.addonName }.distinct().sorted()
