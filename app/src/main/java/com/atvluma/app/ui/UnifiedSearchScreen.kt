@@ -55,7 +55,7 @@ fun UnifiedSearchScreen(modifier: Modifier = Modifier, onOpenItem: (com.atvluma.
     }
 
     Column(
-        modifier = modifier.fillMaxSize().background(Color(0xFF090A0D)).padding(horizontal = 20.dp, vertical = 22.dp)
+        modifier = modifier.fillMaxSize().background(Color(0xFF0B0B0D)).padding(horizontal = 20.dp, vertical = 22.dp)
     ) {
         Text("Buscar", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))

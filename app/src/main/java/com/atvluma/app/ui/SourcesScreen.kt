@@ -75,7 +75,7 @@ fun SourcesScreen(modifier: Modifier = Modifier) {
             Text("Conecta tus catálogos y servicios de televisión.", color = Color.LightGray)
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17191E)), shape = RoundedCornerShape(18.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1D22)), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Agregar fuente", color = LumaGold, fontWeight = FontWeight.Bold)
                     TabRow(selectedTabIndex = selectedType, containerColor = Color.Transparent, contentColor = LumaGold) {
@@ -127,7 +127,7 @@ fun SourcesScreen(modifier: Modifier = Modifier) {
             item { Text("Aún no has agregado fuentes.", color = Color.Gray) }
         } else {
             items(sources, key = { it.id }) { source ->
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17191E)), shape = RoundedCornerShape(14.dp)) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1C1D22)), shape = RoundedCornerShape(14.dp)) {
                     Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
                             Text(source.name, color = Color.White, fontWeight = FontWeight.SemiBold)

@@ -2,7 +2,12 @@
     <style name="Theme.ATVLuma" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:statusBarColor">#090A0D</item>
-        <item name="android:navigationBarColor">#090A0D</item>
+        <item name="android:statusBarColor">#0B0B0D</item>
+        <item name="android:navigationBarColor">#0B0B0D</item>
+        <item name="android:windowBackground">@drawable/luma_splash</item>
+        <item name="android:windowSplashScreenBackground">#0B0B0D</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/luma_logo</item>
+        <item name="android:windowSplashScreenBrandingImage">@drawable/luma_wordmark</item>
+        <item name="android:colorAccent">#DFB464</item>
     </style>
 </resources>

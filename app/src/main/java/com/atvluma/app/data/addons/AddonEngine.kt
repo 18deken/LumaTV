@@ -12,6 +12,9 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
 data class AddonResource(val name: String, val types: List<String> = emptyList(), val idPrefixes: List<String> = emptyList())
 data class AddonExtra(val name: String, val options: List<String> = emptyList(), val isRequired: Boolean = false)
@@ -66,7 +69,7 @@ object AddonUrlParser {
 
 class AddonHttpClient(
     private val http: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS)
+        .connectTimeout(12, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).callTimeout(6, TimeUnit.SECONDS)
         .followRedirects(true).build()
 ) {
     suspend fun fetchManifest(input: String): AddonManifest = withContext(Dispatchers.IO) {
@@ -225,7 +228,13 @@ class AddonRegistry(context: Context, private val client: AddonHttpClient = Addo
     suspend fun installed(): List<AddonManifest> {
         val urls = preferences.getStringSet(KEY_URLS, emptySet()).orEmpty().toMutableSet()
         if (urls.add(DEFAULT_CINEMETA)) saveUrls(urls)
-        return urls.mapNotNull { url -> runCatching { client.fetchManifest(url) }.getOrNull() }
+        return coroutineScope {
+            urls.map { url ->
+                async {
+                    runCatching { client.fetchManifest(url) }.getOrNull()
+                }
+            }.awaitAll().filterNotNull()
+        }
     }
 
     suspend fun install(input: String): AddonManifest {

@@ -7,13 +7,20 @@ import androidx.compose.runtime.Composable
 private val LumaColors = darkColorScheme(
     primary = LumaGold,
     onPrimary = LumaBackground,
+    primaryContainer = LumaGoldLight,
+    onPrimaryContainer = LumaBackground,
     secondary = LumaGoldLight,
+    onSecondary = LumaBackground,
     background = LumaBackground,
     onBackground = LumaText,
     surface = LumaSurface,
     onSurface = LumaText,
     surfaceVariant = LumaSurfaceVariant,
-    onSurfaceVariant = LumaMuted
+    onSurfaceVariant = LumaMuted,
+    outline = LumaBorder,
+    outlineVariant = LumaDivider,
+    inverseSurface = LumaText,
+    inverseOnSurface = LumaBackground
 )
 
 @Composable

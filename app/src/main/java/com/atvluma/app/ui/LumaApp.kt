@@ -1,7 +1,12 @@
 package com.atvluma.app.ui
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,6 +17,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -32,7 +39,7 @@ private val titles = listOf(
     LumaTitle("Planeta Azul", "Documental · 2025", listOf(Color(0xFF24556A), Color(0xFF111A20)), ""),
     LumaTitle("Después del silencio", "Drama · 2024", listOf(Color(0xFF67523B), Color(0xFF1B1714)), "")
 )
-private val destinations = listOf("Inicio", "Buscar", "Mi lista", "Addons", "Fuentes", "Ajustes")
+private val destinations = listOf("Inicio", "Buscar", "Biblioteca", "Addons", "Fuentes", "Ajustes")
 private val icons = listOf("⌂", "⌕", "♡", "◇", "▤", "⚙")
 
 @Composable
@@ -46,7 +53,7 @@ fun LumaApp() {
         LumaFormFactor.PHONE -> Scaffold(
             containerColor = LumaBackground,
             bottomBar = {
-                NavigationBar(containerColor = Color(0xFF101115), contentColor = Color.White) {
+                NavigationBar(modifier = Modifier.border(1.dp, LumaBorder), containerColor = Color(0xFF111216), contentColor = Color.White) {
                     destinations.forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = selected == index,
@@ -57,18 +64,18 @@ fun LumaApp() {
                                 selectedIconColor = LumaGold,
                                 selectedTextColor = LumaGold,
                                 indicatorColor = LumaGold.copy(alpha = 0.12f),
-                                unselectedIconColor = Color.LightGray,
-                                unselectedTextColor = Color.LightGray
+                                unselectedIconColor = Color(0xFF7A7A85),
+                                unselectedTextColor = Color(0xFF7A7A85)
                             )
                         )
                     }
                 }
             }
         ) { padding ->
-            PhoneContent(Modifier.fillMaxSize().padding(padding), selected, activeFeed = activeFeed, onOpenFeed = { activeFeed = it }, onBackFromFeed = { activeFeed = null }, activeDetail = activeDetail, onOpenDetail = { activeDetail = it }, playbackRequest = playbackRequest, onOpenPlayer = { playbackRequest = it }, onClosePlayer = { playbackRequest = null }, onCloseDetail = { activeDetail = null })
+            PhoneContent(Modifier.fillMaxSize().padding(padding), selected, activeFeed = activeFeed, onOpenFeed = { activeFeed = it }, onBackFromFeed = { activeFeed = null }, activeDetail = activeDetail, onOpenDetail = { activeDetail = it }, playbackRequest = playbackRequest, onOpenPlayer = { playbackRequest = it }, onClosePlayer = { playbackRequest = null }, onCloseDetail = { activeDetail = null }, onResume = { playbackRequest = it }, onNavigate = { selected = it })
         }
         LumaFormFactor.TABLET -> Row(Modifier.fillMaxSize().background(LumaBackground)) {
-            NavigationRail(containerColor = Color(0xFF101115)) {
+            NavigationRail(containerColor = Color(0xFF111216)) {
                 Spacer(Modifier.height(22.dp))
                 Text("L", color = LumaGold, fontSize = 27.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(16.dp))
                 Spacer(Modifier.height(20.dp))
@@ -78,9 +85,9 @@ fun LumaApp() {
                         colors = NavigationRailItemDefaults.colors(selectedIconColor = LumaGold, selectedTextColor = LumaGold))
                 }
             }
-            PhoneContent(Modifier.weight(1f).fillMaxHeight(), selected, wide = true, activeFeed = activeFeed, onOpenFeed = { activeFeed = it }, onBackFromFeed = { activeFeed = null }, activeDetail = activeDetail, onOpenDetail = { activeDetail = it }, playbackRequest = playbackRequest, onOpenPlayer = { playbackRequest = it }, onClosePlayer = { playbackRequest = null }, onCloseDetail = { activeDetail = null })
+            PhoneContent(Modifier.weight(1f).fillMaxHeight(), selected, wide = true, activeFeed = activeFeed, onOpenFeed = { activeFeed = it }, onBackFromFeed = { activeFeed = null }, activeDetail = activeDetail, onOpenDetail = { activeDetail = it }, playbackRequest = playbackRequest, onOpenPlayer = { playbackRequest = it }, onClosePlayer = { playbackRequest = null }, onCloseDetail = { activeDetail = null }, onResume = { playbackRequest = it }, onNavigate = { selected = it })
         }
-        LumaFormFactor.TV -> TvContent(selected, { selected = it; activeFeed = null }, activeFeed, { activeFeed = it }, { activeFeed = null }, activeDetail, { activeDetail = it }, playbackRequest, { playbackRequest = it }, { playbackRequest = null }, { activeDetail = null })
+        LumaFormFactor.TV -> TvContent(selected, { selected = it; activeFeed = null }, activeFeed, { activeFeed = it }, { activeFeed = null }, activeDetail, { activeDetail = it }, playbackRequest, { playbackRequest = it }, { playbackRequest = null }, { activeDetail = null }, { playbackRequest = it })
     }
 }
 
@@ -97,37 +104,29 @@ private fun PhoneContent(
     playbackRequest: PlaybackRequest? = null,
     onOpenPlayer: (PlaybackRequest) -> Unit = {},
     onClosePlayer: () -> Unit = {},
-    onCloseDetail: () -> Unit = {}
+    onCloseDetail: () -> Unit = {},
+    onResume: (PlaybackRequest) -> Unit = {},
+    onNavigate: (Int) -> Unit = {}
 ) {
     if (playbackRequest != null) { PlayerRouteScreen(playbackRequest, onClosePlayer); return }
     if (activeDetail != null) { DetailScreen(activeDetail, modifier, onBack = onCloseDetail, onOpenPlayer = onOpenPlayer); return }
     if (selected == 0) {
         if (activeFeed != null) CatalogBrowseScreen(activeFeed, modifier, onBackFromFeed, onOpenDetail)
-        else CatalogHomeScreen(modifier, onOpenFeed, onOpenDetail)
+        else CatalogHomeScreen(modifier, onOpenFeed, onOpenDetail, onResume, onNavigate)
         return
     }
     if (selected == 1) { UnifiedSearchScreen(modifier, onOpenDetail); return }
+    if (selected == 2) { LibraryScreen(modifier, onResume) { entry -> onOpenDetail(AddonMetaPreview(entry.mediaId, entry.mediaType, entry.title, entry.poster, entry.backdrop, null, null, null)) }; return }
     if (selected == 3) { AddonsScreen(modifier); return }
     if (selected == 4) { SourcesScreen(modifier); return }
     LazyColumn(modifier.background(LumaBackground), contentPadding = PaddingValues(bottom = 26.dp)) {
         item {
             Column(Modifier.padding(22.dp)) {
-                Text(if (selected == 2) "Mi lista" else "Ajustes", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    if (selected == 2) "Tus títulos guardados aparecerán aquí."
-                    else "Preferencias y configuración de ATV Luma.",
-                    color = Color.LightGray
-                )
-                if (selected == 2) {
-                    Spacer(Modifier.height(24.dp))
-                    Text("Todavía no tienes títulos guardados.", color = Color.Gray)
-                } else {
-                    Spacer(Modifier.height(24.dp))
-                    listOf("Cuenta", "Preferencias de reproducción", "Idioma", "Subtítulos", "Acerca de Luma", "Versión 0.1.0").forEach {
-                        Text(it, color = Color.White, modifier = Modifier.fillMaxWidth().padding(vertical = 17.dp))
-                        HorizontalDivider(color = Color(0xFF292B30))
-                    }
+                Text("Ajustes", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(24.dp))
+                listOf("Cuenta", "Preferencias de reproducción", "Idioma", "Subtítulos", "Acerca de Luma", "Versión 0.1.0").forEach {
+                    Text(it, color = Color.White, modifier = Modifier.fillMaxWidth().padding(vertical = 17.dp))
+                    HorizontalDivider(color = Color(0xFF2A2823))
                 }
             }
         }
@@ -147,7 +146,7 @@ private fun SectionHeader(title: String, action: String) {
 private fun PosterRow(items: List<LumaTitle>) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items.forEach { item ->
-            Column(Modifier.width(112.dp)) {
+            Column(Modifier.width(112.dp).lumaTvFocusable()) {
                 Box(Modifier.fillMaxWidth().height(158.dp).clip(RoundedCornerShape(10.dp))
                     .background(Brush.linearGradient(item.colors)), contentAlignment = Alignment.Center) {
                     Text(item.name.split(" ").take(2).joinToString("\n"), color = Color.White.copy(alpha = 0.92f),
@@ -183,26 +182,41 @@ private fun TvContent(
     playbackRequest: PlaybackRequest? = null,
     onOpenPlayer: (PlaybackRequest) -> Unit = {},
     onClosePlayer: () -> Unit = {},
-    onCloseDetail: () -> Unit = {}
+    onCloseDetail: () -> Unit = {},
+    onResume: (PlaybackRequest) -> Unit = {}
 ) {
+    var railExpanded by remember { mutableStateOf(false) }
+    val railWidth by animateDpAsState(if (railExpanded) 210.dp else 78.dp, label = "luma-tv-rail")
+    val tvEntries = listOf(1 to "Buscar", 0 to "Inicio", 2 to "Biblioteca", 3 to "Addons")
     Row(Modifier.fillMaxSize().background(LumaBackground)) {
         Column(
-            Modifier.width(205.dp).fillMaxHeight().background(Color(0xFF101115)).padding(horizontal = 18.dp, vertical = 28.dp)
+            Modifier.width(railWidth).fillMaxHeight().background(Color(0xFF111216))
+                .focusGroup().onFocusChanged { railExpanded = it.hasFocus }
+                .padding(horizontal = if (railExpanded) 14.dp else 10.dp, vertical = 28.dp)
         ) {
-            Text("◉  LUMA", color = LumaGold, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                Image(painterResource(com.atvluma.app.R.drawable.luma_logo), contentDescription = "LUMA", modifier = Modifier.size(42.dp))
+                if (railExpanded) {
+                    Spacer(Modifier.width(9.dp))
+                    Text("LUMA", color = Color(0xFFE8C073), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                }
+            }
             Spacer(Modifier.height(42.dp))
-            destinations.forEachIndexed { index, label ->
+            tvEntries.forEach { (index, label) ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                         .background(if (selected == index) LumaGold.copy(alpha = 0.14f) else Color.Transparent)
-                        .clickable { onSelect(index) }
-                        .padding(horizontal = 14.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .clickable { onSelect(index) }.lumaTvFocusable()
+                        .padding(horizontal = if (railExpanded) 14.dp else 12.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (railExpanded) Arrangement.Start else Arrangement.Center
                 ) {
-                    Text(icons[index], color = if (selected == index) LumaGold else Color.LightGray, fontSize = 20.sp)
-                    Spacer(Modifier.width(14.dp))
-                    Text(label, color = if (selected == index) LumaGold else Color.LightGray,
-                        fontWeight = if (selected == index) FontWeight.Bold else FontWeight.Normal)
+                    Text(icons[index], color = if (selected == index) LumaGold else Color(0xFF7A7A85), fontSize = 20.sp)
+                    if (railExpanded) {
+                        Spacer(Modifier.width(14.dp))
+                        Text(label, color = if (selected == index) LumaGold else Color(0xFF7A7A85),
+                            fontWeight = if (selected == index) FontWeight.Bold else FontWeight.Normal)
+                    }
                 }
                 Spacer(Modifier.height(7.dp))
             }
@@ -214,22 +228,20 @@ private fun TvContent(
                 else -> when (selected) {
                 0 -> {
                     if (activeFeed != null) CatalogBrowseScreen(activeFeed, Modifier.fillMaxSize(), onBackFromFeed, onOpenDetail)
-                    else CatalogHomeScreen(Modifier.fillMaxSize(), onOpenFeed, onOpenDetail)
+                    else CatalogHomeScreen(Modifier.fillMaxSize(), onOpenFeed, onOpenDetail, onResume, onSelect)
                 }
                 1 -> UnifiedSearchScreen(Modifier.fillMaxSize(), onOpenDetail)
                 3 -> AddonsScreen(Modifier.fillMaxSize())
                 4 -> SourcesScreen(Modifier.fillMaxSize())
-                2 -> Column(Modifier.fillMaxSize().padding(32.dp)) {
-                    Text("Mi lista", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(12.dp))
-                    Text("Tus títulos guardados aparecerán aquí.", color = Color.LightGray)
+                2 -> LibraryScreen(Modifier.fillMaxSize(), onResume) { entry ->
+                    onOpenDetail(AddonMetaPreview(entry.mediaId, entry.mediaType, entry.title, entry.poster, entry.backdrop, null, null, null))
                 }
                 else -> Column(Modifier.fillMaxSize().padding(32.dp)) {
                     Text("Ajustes", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(20.dp))
                     listOf("Cuenta", "Preferencias de reproducción", "Idioma", "Subtítulos", "Acerca de Luma", "Versión 0.1.0").forEach {
                         Text(it, color = Color.White, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp))
-                        HorizontalDivider(color = Color(0xFF292B30))
+                        HorizontalDivider(color = Color(0xFF2A2823))
                     }
                 }
             }

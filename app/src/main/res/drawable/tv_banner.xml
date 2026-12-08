@@ -1,0 +1,5 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape android:shape="rectangle"><size android:width="320dp" android:height="180dp"/><solid android:color="#0B0B0D"/></shape></item>
+    <item android:drawable="@drawable/luma_logo" android:width="76dp" android:height="76dp" android:gravity="center_vertical|left" android:left="28dp"/>
+    <item android:drawable="@drawable/luma_wordmark" android:width="150dp" android:height="44dp" android:gravity="center_vertical|left" android:left="118dp"/>
+</layer-list>

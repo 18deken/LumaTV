@@ -1,6 +1,14 @@
 package com.atvluma.app.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,20 +29,30 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.atvluma.app.data.addons.*
 import com.atvluma.app.ui.theme.LumaGold
+import com.atvluma.app.data.library.LibraryDatabase
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
 import java.util.Locale
 
+data class NextEpisodePlayback(val id: String, val title: String, val season: Int?, val episode: Int?)
+
 data class PlaybackRequest(
     val streamUrl: String, val title: String, val mediaType: String, val mediaId: String,
     val poster: String?, val backdrop: String?, val episodeId: String? = null,
-    val season: Int? = null, val episode: Int? = null, val requestHeaders: Map<String, String> = emptyMap()
+    val season: Int? = null, val episode: Int? = null, val requestHeaders: Map<String, String> = emptyMap(),
+    val nextEpisodeId: String? = null, val nextEpisodeTitle: String? = null,
+    val resumePositionMs: Long = 0L,
+    val nextEpisodes: List<NextEpisodePlayback> = emptyList()
 )
 
 @Composable
 fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: () -> Unit, onOpenPlayer: (PlaybackRequest) -> Unit) {
     val context = LocalContext.current
     val repository = remember(context) { AddonDetailRepository(context) }
+    val library = remember(context) { LibraryDatabase(context) }
+    val scope = rememberCoroutineScope()
+    var inWatchlist by remember(item.id, item.type) { mutableStateOf(false) }
     var detail by remember(item.id) { mutableStateOf<AddonTitleDetail?>(null) }
     var loading by remember(item.id) { mutableStateOf(true) }
     var error by remember(item.id) { mutableStateOf<String?>(null) }
@@ -45,10 +63,12 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
     var loadingStreams by remember { mutableStateOf(false) }
     var addonFilter by remember { mutableStateOf("Todos") }
     var resolutionFilter by remember { mutableStateOf("Todas") }
+    var languageFilter by remember { mutableStateOf("Todos") }
     var addonMenu by remember { mutableStateOf(false) }
     var resolutionMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(item.id, item.type) {
+        inWatchlist = library.isInWatchlist(item.type, item.id)
         loading = true
         try { detail = repository.loadDetail(item.type, item.id) }
         catch (e: CancellationException) { throw e }
@@ -62,6 +82,7 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
         loadingStreams = true
         addonFilter = "Todos"
         resolutionFilter = "Todas"
+        languageFilter = "Todos"
         try {
             val type = if (meta.type.equals("series", true)) "series" else meta.type
             repository.streamResults(type, episode.id).collect { batches = batches + it }
@@ -73,14 +94,20 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
     val seasons = meta?.videos.orEmpty().mapNotNull { it.season }.distinct().sorted()
     val chosenSeason = seasons.getOrNull(season) ?: seasons.firstOrNull()
     val episodes = meta?.videos.orEmpty().filter { it.season == chosenSeason }.sortedBy { it.episode ?: Int.MAX_VALUE }
+    val orderedEpisodes = meta?.videos.orEmpty().sortedWith(compareBy({ it.season ?: 0 }, { it.episode ?: 0 }))
+    val nextEpisode = streamEpisode?.let { current ->
+        val index = orderedEpisodes.indexOfFirst { it.id == current.id }
+        if (index >= 0) orderedEpisodes.getOrNull(index + 1) else null
+    }
     val streams = batches.flatMap { it.streams }
     val addons = listOf("Todos") + streams.map { it.addonName }.distinct().sorted()
     val filtered = streams.filter {
         (addonFilter == "Todos" || addonFilter == it.addonName) &&
-            (resolutionFilter == "Todas" || streamResolution(it) == resolutionFilter)
+            (resolutionFilter == "Todas" || streamResolution(it) == resolutionFilter) &&
+            (languageFilter == "Todos" || streamLanguage(it) == languageFilter)
     }
 
-    Box(modifier.fillMaxSize().background(Color(0xFF090A0D))) {
+    Box(modifier.fillMaxSize().background(Color(0xFF0B0B0D))) {
         when {
             loading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = LumaGold)
             meta == null -> Column(Modifier.align(Alignment.Center).padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -92,7 +119,7 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
                     Box(Modifier.fillMaxWidth().height(300.dp).background(Color(0xFF1B1D22))) {
                         val hero = meta.backdrop ?: meta.poster ?: item.background ?: item.poster
                         if (!hero.isNullOrBlank()) AsyncImage(hero, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(.15f), Color(0xFF090A0D)))))
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(.15f), Color(0xFF0B0B0D)))))
                         TextButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) { Text("‹ Volver", color = Color.White) }
                         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
                             if (!meta.poster.isNullOrBlank()) AsyncImage(meta.poster, meta.title, Modifier.width(100.dp).height(148.dp), contentScale = ContentScale.Crop)
@@ -108,6 +135,14 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
                         if (meta.genres.isNotEmpty()) Text(meta.genres.joinToString(" · "), color = LumaGold, fontSize = 12.sp)
                         Spacer(Modifier.height(10.dp))
                         Text(meta.synopsis ?: "Sin sinopsis disponible.", color = Color(0xFFE2E2E2), fontSize = 14.sp, lineHeight = 21.sp)
+                        Spacer(Modifier.height(14.dp))
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                if (inWatchlist) library.removeFromWatchlist(meta.type, meta.id)
+                                else library.addToWatchlist(meta.type, meta.id, meta.title, meta.poster, meta.backdrop)
+                                inWatchlist = !inWatchlist
+                            }
+                        }) { Text(if (inWatchlist) "✓ En mi lista" else "＋ Agregar a mi lista", color = LumaGold) }
                         if (meta.cast.isNotEmpty()) {
                             Spacer(Modifier.height(15.dp))
                             Text("REPARTO PRINCIPAL", color = LumaGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -129,8 +164,8 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
                 }
                 if (meta.type.equals("series", true)) {
                     items(episodes, key = { it.id }) { episode ->
-                        Row(Modifier.fillMaxWidth().clickable { streamEpisode = episode }.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(112.dp, 66.dp).background(Color(0xFF252932), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                        Row(Modifier.fillMaxWidth().clickable { streamEpisode = episode }.lumaTvFocusable().padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(112.dp, 66.dp).background(Color(0xFF141519), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
                                 if (!episode.thumbnail.isNullOrBlank()) AsyncImage(episode.thumbnail, episode.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                 else Text("▶", color = LumaGold)
                             }
@@ -152,10 +187,35 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
 
     if (streamEpisode != null && meta != null) {
         AlertDialog(
-            onDismissRequest = { streamEpisode = null }, containerColor = Color(0xFF17191E),
+            onDismissRequest = { streamEpisode = null }, containerColor = Color(0xFF1C1D22),
             title = { Column { Text("Seleccionar fuente", color = Color.White, fontWeight = FontWeight.Bold); Text(streamEpisode?.title ?: meta.title, color = Color.LightGray, fontSize = 12.sp) } },
             text = {
                 Column(Modifier.fillMaxWidth().heightIn(max = 470.dp)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Todos", "4K", "1080p", "Latino", "Español").forEach { filter ->
+                            FilterChip(
+                                selected = when (filter) {
+                                    "Todos" -> resolutionFilter == "Todas" && languageFilter == "Todos"
+                                    "4K", "1080p" -> resolutionFilter == filter
+                                    else -> languageFilter == filter
+                                },
+                                onClick = {
+                                    when (filter) {
+                                        "Todos" -> { resolutionFilter = "Todas"; languageFilter = "Todos" }
+                                        "4K", "1080p" -> { resolutionFilter = filter; languageFilter = "Todos" }
+                                        else -> { languageFilter = filter; resolutionFilter = "Todas" }
+                                    }
+                                },
+                                label = { Text(filter, fontSize = 10.sp) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = Color(0xFFDFB464),
+                                    selectedLabelColor = Color(0xFF0B0B0D),
+                                    containerColor = Color(0xFF141519),
+                                    labelColor = Color(0xFFF5F5F7)
+                                )
+                            )
+                        }
+                    }
                     Row {
                         Box {
                             TextButton(onClick = { addonMenu = true }) { Text("Addon: $addonFilter ▾", color = LumaGold) }
@@ -170,9 +230,9 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
                             }
                         }
                     }
-                    if (loadingStreams && batches.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(12.dp)) {
-                        CircularProgressIndicator(Modifier.size(18.dp), color = LumaGold, strokeWidth = 2.dp)
-                        Spacer(Modifier.width(10.dp)); Text("Consultando addons en paralelo...", color = Color.LightGray, fontSize = 12.sp)
+                    if (loadingStreams && batches.isEmpty()) {
+                        Text("Consultando addons en paralelo...", color = Color.LightGray, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
+                        repeat(3) { StreamSkeletonRow() }
                     }
                     Text("${streams.size} fuentes · ${batches.size} addons respondieron", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.padding(6.dp))
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -180,7 +240,26 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
                             StreamRow(stream) {
                                 val url = stream.url
                                 if (!url.isNullOrBlank()) {
-                                    onOpenPlayer(PlaybackRequest(url, streamEpisode?.title ?: meta.title, meta.type, meta.id, meta.poster, meta.backdrop, streamEpisode?.id?.takeIf { it != meta.id }, streamEpisode?.season, streamEpisode?.episode, streamRequestHeaders(stream.behaviorHints)))
+                                    onOpenPlayer(PlaybackRequest(
+                                        streamUrl = url,
+                                        title = streamEpisode?.title ?: meta.title,
+                                        mediaType = meta.type,
+                                        mediaId = meta.id,
+                                        poster = meta.poster,
+                                        backdrop = meta.backdrop,
+                                        episodeId = streamEpisode?.id?.takeIf { it != meta.id },
+                                        season = streamEpisode?.season,
+                                        episode = streamEpisode?.episode,
+                                        requestHeaders = streamRequestHeaders(stream.behaviorHints),
+                                        nextEpisodeId = nextEpisode?.id,
+                                        nextEpisodeTitle = nextEpisode?.title,
+                                        nextEpisodes = streamEpisode?.let { current ->
+                                            val index = orderedEpisodes.indexOfFirst { it.id == current.id }
+                                            if (index >= 0) orderedEpisodes.drop(index + 1).map {
+                                                NextEpisodePlayback(it.id, it.title, it.season, it.episode)
+                                            } else emptyList()
+                                        }.orEmpty()
+                                    ))
                                     streamEpisode = null
                                 }
                             }
@@ -196,16 +275,41 @@ fun DetailScreen(item: AddonMetaPreview, modifier: Modifier = Modifier, onBack: 
     }
 }
 
+
+@Composable
+private fun StreamSkeletonRow() {
+    val transition = rememberInfiniteTransition(label = "luma-stream-shimmer")
+    val shift by transition.animateFloat(
+        initialValue = -220f, targetValue = 420f,
+        animationSpec = infiniteRepeatable(tween(1_200, easing = LinearEasing), RepeatMode.Restart),
+        label = "stream-shimmer-shift"
+    )
+    val brush = Brush.linearGradient(
+        listOf(Color(0xFF141519), Color(0xFF24252B), Color(0xFF141519)),
+        start = androidx.compose.ui.geometry.Offset(shift, 0f),
+        end = androidx.compose.ui.geometry.Offset(shift + 220f, 80f)
+    )
+    Column(Modifier.fillMaxWidth().background(Color(0xFF141519), RoundedCornerShape(9.dp)).padding(12.dp)) {
+        Box(Modifier.fillMaxWidth(.58f).height(13.dp).background(brush, RoundedCornerShape(4.dp)))
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth(.32f).height(9.dp).background(brush, RoundedCornerShape(4.dp)))
+        Spacer(Modifier.height(9.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(3) { Box(Modifier.width(48.dp).height(16.dp).background(brush, RoundedCornerShape(4.dp))) }
+        }
+    }
+}
+
 @Composable
 private fun StreamRow(stream: StreamOption, onClick: () -> Unit) {
     val text = listOfNotNull(stream.name, stream.title, stream.description).joinToString(" ").uppercase(Locale.ROOT)
     val resolution = streamResolution(stream)
     val badges = buildList {
         if (resolution != null) add(resolution)
-        listOf("HDR10+", "HDR", "DV", "LATINO", "DUAL", "CASTELLANO", "HEVC", "H265", "ATMOS").forEach { if (text.contains(it)) add(it) }
+        listOf("DOLBY VISION", "HDR10+", "HDR", "DV", "LATINO", "ESPAÑOL", "CASTELLANO", "DUAL", "SUB", "HEVC", "H265", "X265", "X264", "ATMOS").forEach { if (text.contains(it)) add(it) }
         Regex("""\b\d+(?:[.,]\d+)?\s?(?:GB|GIB|MB|MIB)\b""").find(text)?.value?.let(::add)
     }.distinct()
-    Row(Modifier.fillMaxWidth().background(Color(0xFF252932), RoundedCornerShape(9.dp)).clickable(enabled = !stream.url.isNullOrBlank(), onClick = onClick).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().background(Color(0xFF141519), RoundedCornerShape(9.dp)).clickable(enabled = !stream.url.isNullOrBlank(), onClick = onClick).lumaTvFocusable().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(stream.displayName, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(stream.addonName, color = Color.Gray, fontSize = 10.sp)
@@ -215,6 +319,15 @@ private fun StreamRow(stream: StreamOption, onClick: () -> Unit) {
             if (stream.url.isNullOrBlank()) Text("Requiere un resolvedor adicional (infoHash).", color = Color(0xFFFFC07A), fontSize = 9.sp)
         }
         Text(if (stream.url.isNullOrBlank()) "—" else "▶", color = LumaGold)
+    }
+}
+
+private fun streamLanguage(stream: StreamOption): String {
+    val text = listOfNotNull(stream.name, stream.title, stream.description).joinToString(" ").uppercase(Locale.ROOT)
+    return when {
+        Regex("""\b(LATINO|LAT|ESP LAT)\b""").containsMatchIn(text) -> "Latino"
+        Regex("""\b(ESPAÑOL|CASTELLANO|SPANISH|ESP)\b""").containsMatchIn(text) -> "Español"
+        else -> "Otros"
     }
 }
 
