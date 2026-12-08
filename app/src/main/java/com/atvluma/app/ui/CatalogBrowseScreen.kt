@@ -1,6 +1,8 @@
 package com.atvluma.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,9 +32,10 @@ fun CatalogBrowseScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     val repository = remember(context) { AddonCatalogRepository(context) }
     val listState = rememberLazyListState()
-    val genres = feed.catalog.extra.firstOrNull { it.name.equals("genre", true) }?.options.orEmpty()
     var selectedGenre by remember(feed) { mutableStateOf<String?>(null) }
     var items by remember(feed) { mutableStateOf<List<AddonMetaPreview>>(emptyList()) }
+    val genreExtra = feed.catalog.extra.firstOrNull { it.name.equals("genre", true) }
+    val genres = genreExtra?.options?.ifEmpty { items.flatMap { it.genres }.distinct().sorted() }.orEmpty()
     var initialLoading by remember(feed) { mutableStateOf(true) }
     var loadingMore by remember(feed) { mutableStateOf(false) }
     var hasMore by remember(feed) { mutableStateOf(false) }
@@ -98,7 +101,7 @@ fun CatalogBrowseScreen(
             Column {
                 Text("GÉNERO", color = LumaGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 20.dp, bottom = 8.dp))
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 12.dp),
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilterChip(
