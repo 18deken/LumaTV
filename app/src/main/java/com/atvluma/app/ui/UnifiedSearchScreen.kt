@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.sp
 import com.atvluma.app.data.addons.AddonCatalogRepository
 import com.atvluma.app.data.addons.AddonSearchGroup
 import com.atvluma.app.ui.theme.LumaGold
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 @Composable
@@ -43,6 +44,8 @@ fun UnifiedSearchScreen(modifier: Modifier = Modifier) {
             try {
                 results = repository.searchAll(term)
                 searched = true
+            } catch (exception: CancellationException) {
+                throw exception
             } catch (exception: Exception) {
                 error = exception.message ?: "No fue posible completar la búsqueda."
             } finally {
