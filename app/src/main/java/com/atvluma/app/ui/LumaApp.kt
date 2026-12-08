@@ -148,7 +148,7 @@ private fun SectionHeader(title: String, action: String) {
 private fun PosterRow(items: List<LumaTitle>) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items.forEach { item ->
-            Column(Modifier.width(112.dp)) {
+            Column(Modifier.width(112.dp).focusable()) {
                 Box(Modifier.fillMaxWidth().height(158.dp).clip(RoundedCornerShape(10.dp))
                     .background(Brush.linearGradient(item.colors)), contentAlignment = Alignment.Center) {
                     Text(item.name.split(" ").take(2).joinToString("\n"), color = Color.White.copy(alpha = 0.92f),
