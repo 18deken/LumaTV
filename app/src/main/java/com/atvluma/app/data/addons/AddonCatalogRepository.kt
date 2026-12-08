@@ -169,7 +169,7 @@ class AddonCatalogRepository(context: Context) {
         val successful = resultsByFeed.mapNotNull { it.getOrNull() }
         if (successful.isEmpty()) throw AddonProtocolException("No fue posible conectar con los addons de búsqueda.")
         val allResults = successful.flatMap { (feed, items) -> items.map { feed to it } }
-        return allResults.groupBy { (feed, item) ->
+        val groups = allResults.groupBy { (feed, item) ->
             Triple(feed.addon.url, feed.addon.name, item.type)
         }.map { (key, matches) ->
             AddonSearchGroup(
@@ -179,5 +179,12 @@ class AddonCatalogRepository(context: Context) {
                 items = matches.map { it.second }.distinctBy { it.id }
             )
         }.sortedWith(compareBy<AddonSearchGroup> { it.type }.thenBy { it.addonName.lowercase() })
+        writeCache(searchCacheKey, JSONObject().put("groups", JSONArray().apply {
+            groups.forEach { group ->
+                put(JSONObject().put("addonName", group.addonName).put("addonUrl", group.addonUrl)
+                    .put("type", group.type).put("items", encodeMetas(group.items)))
+            }
+        }))
+        return groups
     }
 }
