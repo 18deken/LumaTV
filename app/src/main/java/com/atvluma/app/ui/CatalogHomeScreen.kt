@@ -83,8 +83,8 @@ fun CatalogHomeScreen(
                 Text("DESCUBRE", color = Color.Gray, fontSize = 10.sp, letterSpacing = 2.sp)
             }
         }
-        item { FeaturedHero(featured, loading) { featured?.let(onOpenItem) } }
         if (continueWatching.isNotEmpty()) item { ContinueWatchingRow(continueWatching, onResume) }
+        item { FeaturedHero(featured, loading) { featured?.let(onOpenItem) } }
         if (loading && sections.isEmpty()) {
             item {
                 Column(Modifier.padding(top = 18.dp)) {
