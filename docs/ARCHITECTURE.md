@@ -5,7 +5,7 @@ Presentation -> Domain -> Data -> Platform. UI features depend on provider contr
 ## Adaptive presentation
 - Phone: bottom navigation and touch-first layouts.
 - Tablet: navigation rail and expanded layouts.
-- Android TV: side navigation and remote-first layouts.
+- Android TV: persistent side navigation and remote-first layouts.
 
 ## LumaAddonEngine
 
@@ -18,7 +18,24 @@ Implemented in `data/addons/AddonEngine.kt`.
 - `AddonRegistry` stores installed manifest URLs locally and ensures Cinemeta is registered as the default addon.
 - OkHttp runs network requests on Dispatchers.IO and applies bounded timeouts.
 
-The Addons screen installs addons by URL, validates their manifest before saving, lists their declared capabilities and supports uninstalling non-default addons. The home screen fetches Cinemeta's movie/top and series/top catalogs and displays real catalog metadata and poster URLs.
+## Home catalog aggregation
+
+Implemented in `data/addons/AddonCatalogRepository.kt` and `ui/CatalogHomeScreen.kt`.
+
+- Reads the manifests of all installed addons.
+- Selects available movie, series and trending/popular catalogs.
+- Fetches the selected catalogs concurrently and isolates individual provider failures.
+- Deduplicates catalog entries by content type and ID.
+- Displays poster images and release information in horizontal carousels.
+
+## Unified search
+
+Implemented in `ui/UnifiedSearchScreen.kt`.
+
+- Uses each installed addon's catalog declarations that advertise the `search` extra.
+- Issues catalog requests concurrently using the search term as the extra argument.
+- Debounces text input, deduplicates cross-addon results and presents provider attribution.
+- Addons that do not advertise search are not queried.
 
 ## Protocol scope
 
@@ -47,4 +64,4 @@ Addon and IPTV engines return provider-neutral stream descriptors. A shared Luma
 - Provider network calls run off the main thread.
 
 ## Future work
-Unified cross-addon search, full detail and episode experience, Media3 playback, external audio/subtitle selection, Continue Watching, cloud sync and full IPTV runtime.
+Full detail and episode experience, Media3 playback, external audio/subtitle selection, Continue Watching, cloud sync and full IPTV runtime.
