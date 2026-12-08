@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Forward10
@@ -24,6 +25,8 @@ import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -153,7 +156,16 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
     val originalOrientation = remember(activity) { activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     val originalSystemUi = remember(activity) { activity?.window?.decorView?.systemUiVisibility ?: 0 }
 
-    BackHandler(enabled = true) { onBack() }
+    BackHandler(enabled = true) {
+        when {
+            controlsLocked -> controlsLocked = false
+            settingsMenu -> settingsMenu = false
+            speedMenu -> speedMenu = false
+            subtitleMenu -> subtitleMenu = false
+            audioMenu -> audioMenu = false
+            else -> onBack()
+        }
+    }
 
     DisposableEffect(exoPlayer, activity) {
         val listener = object : Player.Listener {
@@ -318,7 +330,8 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                         else if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
                         true
                     }
-                    Key.DirectionUp, Key.DirectionDown -> { showControls = true; true }
+                    Key.DirectionUp -> { showControls = true; audioMenu = true; true }
+                    Key.DirectionDown -> { showControls = true; subtitleMenu = true; true }
                     Key.DirectionLeft -> {
                         if (!showControls) showControls = true
                         else exoPlayer.seekTo(max(0L, exoPlayer.currentPosition - 10_000L))
@@ -329,7 +342,17 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                         else exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L)
                         true
                     }
-                    Key.Back, Key.Escape -> { onBack(); true }
+                    Key.Back, Key.Escape -> {
+                        when {
+                            controlsLocked -> controlsLocked = false
+                            settingsMenu -> settingsMenu = false
+                            speedMenu -> speedMenu = false
+                            subtitleMenu -> subtitleMenu = false
+                            audioMenu -> audioMenu = false
+                            else -> onBack()
+                        }
+                        true
+                    }
                     else -> { if (!controlsLocked) showControls = true; false }
                 }
             }
@@ -417,7 +440,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
             }
             if (controlsLocked) {
                 IconButton(onClick = { controlsLocked = false; showControls = true }, modifier = Modifier.align(Alignment.TopEnd).padding(18.dp)) {
-                    Icon(Icons.Default.Settings, "Desbloquear controles", tint = LumaGold)
+                    Icon(Icons.Default.LockOpen, "Desbloquear controles", tint = LumaGold)
                 }
             }
             if ((showControls || !playing || buffering || controlsMenuOpen) && !controlsLocked) {
@@ -432,7 +455,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                         Text(request.mediaType.uppercase(Locale.ROOT), color = LumaGold, fontSize = 10.sp)
                     }
                     IconButton(onClick = { controlsLocked = true; showControls = false }) {
-                        Icon(Icons.Default.Settings, "Bloquear pantalla", tint = LumaGold)
+                        Icon(Icons.Default.Lock, "Bloquear pantalla", tint = LumaGold)
                     }
                     IconButton(onClick = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
