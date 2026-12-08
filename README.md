@@ -10,7 +10,9 @@ The app includes an independent Stremio-compatible HTTP(S) addon engine:
 - Install and uninstall addons using their manifest URL.
 - Validate addon manifests and read resources, types, ID prefixes and catalogs.
 - Query catalog, metadata, streams and subtitles endpoints.
-- Cinemeta is registered by default; the home screen loads its popular movie and series catalogs.
+- Cinemeta is registered by default.
+- Home aggregates movie, series and trending/popular catalogs from installed addons.
+- Unified search queries installed addons that declare the `search` catalog extra, in parallel.
 - Addons and their manifest URLs are managed locally.
 
 IPFS/IPNS and legacy transports are outside the current implementation. The addon engine retrieves stream and subtitle descriptors; playback and subtitle rendering are separate player features.
