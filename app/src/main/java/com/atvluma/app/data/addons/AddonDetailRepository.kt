@@ -95,7 +95,7 @@ class AddonDetailRepository(context: android.content.Context) {
         if (addons.isEmpty()) {
             trySend(StreamProviderResult("Luma", "", emptyList(), "Ningún addon instalado ofrece streams para este contenido."))
             close()
-            return@callbackFlow
+            return@channelFlow
         }
         addons.forEach { addon ->
             launch(Dispatchers.IO) {
