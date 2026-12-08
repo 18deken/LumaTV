@@ -46,6 +46,8 @@ fun CatalogHomeScreen(
         try {
             sections = repository.loadHomeSections()
             if (sections.isEmpty()) error = "No hay catálogos disponibles. Revisa los addons instalados."
+        } catch (exception: CancellationException) {
+            throw exception
         } catch (exception: Exception) {
             error = exception.message ?: "No fue posible cargar los catálogos."
         } finally {
