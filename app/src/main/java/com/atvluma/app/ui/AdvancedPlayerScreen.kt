@@ -10,6 +10,7 @@ import android.util.TypedValue
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -23,6 +24,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -133,6 +136,10 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
     var scrubPosition by remember { mutableFloatStateOf(0f) }
     var isPip by remember { mutableStateOf(false) }
     var externalSubtitleApplied by remember { mutableStateOf(false) }
+    var showControls by remember { mutableStateOf(true) }
+    val controlsMenuOpen by remember {
+        derivedStateOf { audioMenu || subtitleMenu || speedMenu || settingsMenu }
+    }
     val focusRequester = remember { FocusRequester() }
     val originalOrientation = remember(activity) { activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     val originalSystemUi = remember(activity) { activity?.window?.decorView?.systemUiVisibility ?: 0 }
@@ -198,6 +205,12 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
             activity?.let { WindowCompat.setDecorFitsSystemWindows(it.window, true) }
             PlaybackSession.isInPictureInPicture = false
         }
+    }
+
+    LaunchedEffect(showControls, playing, controlsMenuOpen, showNextEpisode, isPip) {
+        if (!showControls || !playing || controlsMenuOpen || showNextEpisode || isPip) return@LaunchedEffect
+        delay(4_500)
+        showControls = false
     }
 
     LaunchedEffect(exoPlayer) {
@@ -288,13 +301,27 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
-                    Key.MediaPlayPause, Key.Enter, Key.DirectionCenter -> { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play(); true }
-                    Key.MediaPlay -> { exoPlayer.play(); true }
-                    Key.MediaPause -> { exoPlayer.pause(); true }
-                    Key.DirectionLeft -> { exoPlayer.seekTo(max(0L, exoPlayer.currentPosition - 10_000L)); true }
-                    Key.DirectionRight -> { exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L); true }
+                    Key.MediaPlayPause -> { if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play(); showControls = true; true }
+                    Key.MediaPlay -> { exoPlayer.play(); showControls = true; true }
+                    Key.MediaPause -> { exoPlayer.pause(); showControls = true; true }
+                    Key.Enter, Key.DirectionCenter -> {
+                        if (!showControls) showControls = true
+                        else if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                        true
+                    }
+                    Key.DirectionUp, Key.DirectionDown -> { showControls = true; true }
+                    Key.DirectionLeft -> {
+                        if (!showControls) showControls = true
+                        else exoPlayer.seekTo(max(0L, exoPlayer.currentPosition - 10_000L))
+                        true
+                    }
+                    Key.DirectionRight -> {
+                        if (!showControls) showControls = true
+                        else exoPlayer.seekTo(exoPlayer.currentPosition + 10_000L)
+                        true
+                    }
                     Key.Back, Key.Escape -> { onBack(); true }
-                    else -> false
+                    else -> { showControls = true; false }
                 }
             }
     ) {
@@ -316,6 +343,12 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
         )
 
         if (!isPip && !PlaybackSession.isInPictureInPicture) {
+            Box(
+                Modifier.fillMaxSize().pointerInput(Unit) {
+                    detectTapGestures(onTap = { showControls = !showControls })
+                }
+            )
+            if (showControls || !playing || buffering || controlsMenuOpen) {
             Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .20f))) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
@@ -430,6 +463,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
                         }
                     }
                 }
+            }
             }
         }
     }
