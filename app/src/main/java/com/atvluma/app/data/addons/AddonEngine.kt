@@ -66,7 +66,7 @@ object AddonUrlParser {
 
 class AddonHttpClient(
     private val http: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS)
+        .connectTimeout(12, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).callTimeout(6, TimeUnit.SECONDS)
         .followRedirects(true).build()
 ) {
     suspend fun fetchManifest(input: String): AddonManifest = withContext(Dispatchers.IO) {
