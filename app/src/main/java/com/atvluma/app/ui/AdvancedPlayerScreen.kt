@@ -435,7 +435,7 @@ fun AdvancedPlayerScreen(request: PlaybackRequest, onBack: () -> Unit) {
     }
 
     if (showNextEpisode && (currentRequest.nextEpisodes.isNotEmpty() || currentRequest.nextEpisodeId != null) && !isPip) {
-        Column(Modifier.align(Alignment.BottomEnd).padding(20.dp), horizontalAlignment = Alignment.End) {
+        Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.Bottom) {
             nextEpisodeError?.let { Text(it, color = Color(0xFFFFB4A9), fontSize = 10.sp) }
             Button(
                 onClick = {
