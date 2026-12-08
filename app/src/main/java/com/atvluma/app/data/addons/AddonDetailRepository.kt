@@ -5,6 +5,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import android.content.Context
 import java.util.concurrent.ConcurrentHashMap
 import okhttp3.OkHttpClient
@@ -82,10 +85,14 @@ class AddonDetailRepository(context: android.content.Context) {
         }
         val addons = registry.installed().filter { it.supports("meta", type, id) }
         if (addons.isEmpty()) throw AddonProtocolException("Ningún addon instalado declara metadatos para este título.")
-        val results = addons.mapNotNull { addon ->
-            runCatching { fetchJson(addon.url, "meta", type, id).optJSONObject("meta") }
-                .getOrNull()
-                ?.let { parseDetail(it, type, id) }
+        val results = coroutineScope {
+            addons.map { addon ->
+                async(Dispatchers.IO) {
+                    runCatching { fetchJson(addon.url, "meta", type, id).optJSONObject("meta") }
+                        .getOrNull()
+                        ?.let { parseDetail(it, type, id) }
+                }
+            }.awaitAll().filterNotNull()
         }
         val best = results.maxByOrNull { detail ->
             (if (!detail.synopsis.isNullOrBlank()) 2 else 0) +
